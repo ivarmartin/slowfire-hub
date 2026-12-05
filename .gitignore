@@ -1,0 +1,6 @@
+node_modules/
+data/
+*.log
+# The app build for the preview: never in this repository (the hub fetches it from slowfire.tv;
+# for local work, `corepack pnpm hub` in ../slowfire puts one here).
+slowfire_hub/web/app/

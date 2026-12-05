@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Slowfire planner</title>
+    <link rel="stylesheet" href="planner/planner.css" />
+  </head>
+  <body>
+    <header class="top">
+      <h1>Slowfire planner</h1>
+      <p class="saved" id="saved" aria-live="polite"></p>
+      <label class="add">
+        <span>Add a story</span>
+        <select id="add-story"></select>
+        <button id="add" type="button">Add</button>
+      </label>
+    </header>
+
+    <section class="timeline" aria-label="Timeline">
+      <nav class="months chips" id="months" aria-label="Go to a month"></nav>
+      <div class="scroller" id="scroller">
+        <div class="days" id="days"></div>
+        <div class="rows" id="rows"></div>
+      </div>
+      <p class="hint">Drag a bar to move a story. Click it to change it or to preview its days.</p>
+    </section>
+
+    <main class="work">
+      <section class="details" id="details" aria-label="The chosen story"></section>
+      <section class="preview" aria-label="Preview">
+        <p class="hint" id="no-preview" hidden>
+          The preview is not here yet: a coming update fetches it from slowfire.tv. Planning works as
+          before, and the TV shows the stories as booked.
+        </p>
+        <div id="preview-controls">
+        <div class="when">
+          <div class="chips" id="chips"></div>
+          <label class="hour">
+            <span id="hour-text">16:00</span>
+            <input id="hour" type="range" min="0" max="23.75" step="0.25" value="16" />
+          </label>
+          <button id="play" type="button">Play the day</button>
+        </div>
+        <div class="weather" aria-label="Speed of the preview">
+          <span class="label">Speed</span>
+          <div class="chips" id="speeds"></div>
+        </div>
+        <div class="weather" aria-label="Weather in the preview">
+          <span class="label">Weather</span>
+          <div class="chips" id="sky"></div>
+          <div class="chips" id="extras"></div>
+        </div>
+        <div class="weather" aria-label="The moon in the preview">
+          <span class="label">Moon</span>
+          <div class="chips" id="moon"></div>
+          <button id="cast" type="button" class="toggle">Show the fox folk</button>
+        </div>
+        <details class="events">
+          <summary>Events: play any of them now (those that would come by themselves at this moment are marked)</summary>
+          <div class="chips" id="events"></div>
+        </details>
+        <p class="problems" id="problems" hidden></p>
+        <div class="screen">
+          <iframe id="screen" title="How the TV will look" allow="autoplay"></iframe>
+        </div>
+        <p class="hint">
+          This is the app itself at that moment, with the sun where it will stand. The weather is not known
+          ahead: choose one above to see how the story looks in it.
+        </p>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="ask">
+      <form method="dialog">
+        <h2 id="ask-title"></h2>
+        <p id="ask-text"></p>
+        <menu>
+          <button value="no" id="ask-no">Leave it</button>
+          <button value="yes" id="ask-yes" class="danger"></button>
+        </menu>
+      </form>
+    </dialog>
+    <script type="module" src="planner/planner.js"></script>
+  </body>
+</html>
