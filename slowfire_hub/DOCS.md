@@ -37,9 +37,8 @@ can pair it. A request you did not expect can be denied. After five wrong codes 
 the planner waits a while before it takes another. A paired TV can be renamed, and **Remove**
 stops it at once (it must pair again).
 
-**Only paired TVs:** until you switch this on, anything on the home network can still read the
-calendar and the stories, as before 0.5.0 (so a TV that has not paired yet keeps working). Switch
-it on once every TV at home is paired.
+**Only paired TVs** can read the calendar and the stories: they hold names and birthdays, so a
+guest's phone or a neighbour's TV on the same Wi-Fi can't. Pair every TV that should show them.
 
 **This hub's name** (Home, unless you change it) is shown on a TV that finds more than one hub.
 
@@ -90,8 +89,8 @@ automations cannot reach the fire, but buttons still can.
 ## The feed
 
 TVs reach the hub on port 8765 on the home network: to find it (`/health`), to pair, and, once
-paired, for the calendar, the stories, the fire and the picked entities. Without "Only paired
-TVs" the calendar (`/plan.json`) and the stories can still be read by anything at home. If you do
+paired, for the calendar, the stories, the fire and the picked entities. Without a key only
+`/health` and pairing answer. If you do
 not want the port open, the add-on's Network settings can close it, but then no TV reaches the
 hub.
 
@@ -124,7 +123,7 @@ All in the add-on's data, and in Home Assistant's backups:
 - `plan.json`, the calendar, with the previous version beside it;
 - `devices.json`, the paired TVs: their names and a fingerprint (sha256) of each TV's key. The
   keys themselves are kept only by the TVs;
-- `bridge.json`, what you picked (entities, buttons), "Only paired TVs" and the hub's name;
+- `bridge.json`, what you picked (entities, buttons) and the hub's name;
 - `fire.json`, the fire.
 
 The preview's app is left out of backups: it is fetched again.

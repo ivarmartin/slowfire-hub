@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2
+
+- **The calendar is for paired TVs only, always.** The "Only paired TVs" switch is gone: the calendar and the stories hold names and birthdays, so nothing on the home network reads them without a TV's key. A TV that has not paired yet: pair it from its Settings (Slowfire 0.35.0 or newer reads the calendar with its key).
+
 ## 0.5.1
 
 - **The preview follows the TV at once:** when the TV reports a new Slowfire version, the hub fetches it right away (or uses the copy it already has) instead of waiting out a retry of the version before. Only retrying the same version waits. The log now says "the TV now runs Slowfire X" when the TV's version changes.

@@ -260,14 +260,13 @@ test('a removed TV: its key gets 401 everywhere, at once', async () => {
   }
   assert.equal((await h.tv('/fire/log', { method: 'POST', key })).status, 401);
   assert.equal((await h.tv('/plan.json', { key: 'made-up' })).status, 401, 'a made-up key too');
-  assert.equal((await h.tv('/plan.json')).status, 200, 'no key: open while "Only paired TVs" is off');
 });
 
-test('"Only paired TVs": the calendar needs a key', async () => {
+test('the calendar and stories always need a key (0.5.2: no "Only paired TVs" switch)', async () => {
   const h = await hub();
   const { key } = await pair(h);
-  assert.equal((await h.admin('/api/bridge', { method: 'PUT', body: { pairedOnly: true } })).status, 200);
   assert.equal((await h.tv('/plan.json')).status, 401);
+  assert.equal((await h.tv('/stories.json')).status, 401);
   assert.equal((await h.tv('/story-files.json')).status, 401);
   assert.equal((await h.tv('/plan.json', { key })).status, 200);
   assert.equal((await h.tv('/health')).status, 200, 'health stays open');

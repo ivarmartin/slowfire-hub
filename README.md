@@ -71,9 +71,8 @@ ten minutes the planner waits before it takes another. A paired TV can be rename
 **Remove** stops its key at once (the TV then offers pairing again). Keys are kept only as
 sha256 fingerprints, compared in constant time.
 
-**Only paired TVs**: until you switch this on, anything on the home network can read the
-calendar and the story files without a key, as before 0.5.0. Switch it on once every TV is
-paired.
+**Only paired TVs** read the calendar and the story files (since 0.5.2 always: the calendar
+holds names and birthdays). A TV that isn't paired gets nothing but `/health` and pairing.
 
 **The hub's name** (Home, unless you change it) is shown on a TV that finds more than one hub.
 
@@ -160,7 +159,7 @@ requests with a key send `Authorization: Bearer <key>`.
 | ------------------------------------------------ | ------------------------------------- | ----------------------------------------------------------------- |
 | `GET /health`                                    | anyone                                | `{ "hub": "slowfire", "ok": true, "version", "api": 2, "name" }`  |
 | `POST /pair`, `GET /pair/<request>`              | anyone                                | ask to pair; wait for the answer (the key is handed out once)     |
-| `GET /plan.json?app=…&stories=…`                 | paired TVs (anyone until "Only paired TVs") | the calendar; the TV says its app version and the stories it knows |
+| `GET /plan.json?app=…&stories=…`                 | paired TVs                                  | the calendar; the TV says its app version and the stories it knows |
 | `GET /story-files.json`, `GET /stories.json`     | as above                              | the story files; the catalogue                                    |
 | `GET /fire?since=<seq>`                          | paired TVs                            | the fuel now and what happened since                              |
 | `POST /fire/log`, `/surprise`, `/water`, `/show` | paired TVs                            | from a TV's remote (at most 5 a second per TV)                    |
@@ -193,7 +192,7 @@ All in the add-on's data folder (`/data`), and in Home Assistant's backups:
 - `tv.json`, what a TV last said (its app version and stories);
 - `devices.json`, the paired TVs: names and the sha256 of each TV's key (the keys themselves
   are kept only by the TVs);
-- `bridge.json`, the picked entities and buttons, "Only paired TVs" and the hub's name;
+- `bridge.json`, the picked entities and buttons and the hub's name;
 - `fire.json`, the fire;
 - `app/`, the preview's app (not in backups).
 

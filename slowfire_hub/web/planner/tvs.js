@@ -11,8 +11,8 @@ const ROLES = [
   ['frost', 'Frost'],
 ];
 
-let tvs = { waiting: [], devices: [], pairedOnly: false };
-let bridge = { roles: {}, buttons: [], pairedOnly: false, name: 'Home', available: false, connection: 'off' };
+let tvs = { waiting: [], devices: [] };
+let bridge = { roles: {}, buttons: [], name: 'Home', available: false, connection: 'off' };
 let buttonEntities = null; // what Home Assistant has that can be a button (fetched once a view)
 const roleEntities = {}; // role -> [{ entity, name, state }]
 
@@ -159,8 +159,6 @@ function drawTvs() {
     ),
   );
   $('none-paired').hidden = tvs.devices.length > 0;
-  $('paired-only').checked = tvs.pairedOnly;
-  $('paired-suggest').hidden = !tvs.devices.length || tvs.pairedOnly;
 }
 $('pair-code').addEventListener('input', (e) => {
   e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
@@ -182,15 +180,6 @@ $('pair-form').addEventListener('submit', async (e) => {
   } catch (error) {
     $('pair-message').textContent = error.message;
     $('pair-message').classList.add('bad');
-  }
-  loadTvs();
-});
-$('paired-only').addEventListener('change', async (e) => {
-  try {
-    await saveBridge({ pairedOnly: e.target.checked });
-    say(e.target.checked ? 'Only paired TVs may read the calendar now.' : 'Anything at home may read the calendar again.');
-  } catch (error) {
-    say(error.message, true);
   }
   loadTvs();
 });

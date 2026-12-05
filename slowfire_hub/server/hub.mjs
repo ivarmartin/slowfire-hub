@@ -7,14 +7,14 @@
 // - The feed (8765), open on the home network. Anyone can ask whether this is a hub (/health) and
 //   ask to pair (/pair). With its key a paired TV reads the calendar and story files, shares the
 //   one fire the hub keeps (/fire: fire.mjs), and reads the Home Assistant entities picked for it
-//   (/ha/state/…). Until "Only paired TVs" is switched on in the planner, the calendar and story
-//   files stay open without a key, as before 0.5.0. A key that is wrong or removed always gets
-//   401, so the TV knows to pair again.
+//   (/ha/state/…). Without a key nothing else is answered: the calendar holds names and
+//   birthdays (0.5.2: always; the "Only paired TVs" switch is gone). A key that is wrong or
+//   removed always gets 401, so the TV knows to pair again.
 //
 // Everything kept is in the data folder (HUB_DATA; /data in the add-on, in Home Assistant's
 // backups): plan.json (and plan.previous.json), tv.json (what a TV last said), devices.json (the
 // paired TVs: names and the sha256 of each key, never the keys), bridge.json (the picked
-// entities and buttons, "Only paired TVs", the hub's name), fire.json (the fire), and app/ (the
+// entities and buttons, the hub's name), fire.json (the fire), and app/ (the
 // preview's app, left out of backups).
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
@@ -147,14 +147,13 @@ export function createHub({
     // Not seen yet.
   }
 
-  // The bridge's settings: which entity plays each role, the fire's buttons, "Only paired TVs",
-  // the hub's name.
-  let settings = { roles: {}, buttons: [], pairedOnly: false, name: 'Home' };
+  // The bridge's settings: which entity plays each role, the fire's buttons, the hub's name.
+  // (A "pairedOnly" kept from 0.5.0–0.5.1 is ignored: the calendar always needs a key now.)
+  let settings = { roles: {}, buttons: [], name: 'Home' };
   try {
     const saved = JSON.parse(readFileSync(SETTINGS, 'utf8'));
     for (const [role, entity] of Object.entries(saved.roles ?? {})) if (fits(role, entity)) settings.roles[role] = entity;
     settings.buttons = (Array.isArray(saved.buttons) ? saved.buttons : []).map(button).filter((b) => !b.problem);
-    settings.pairedOnly = saved.pairedOnly === true;
     settings.name = plainName(saved.name, 30) || 'Home';
   } catch {
     // Defaults.
@@ -248,7 +247,7 @@ export function createHub({
 
     // TVs: waiting to pair (without their codes: the admin types the one on the TV), and paired.
     if (path === '/api/tvs' && method === 'GET') {
-      return json(response, 200, { waiting: pairing.waiting(), devices: pairing.devices(), pairedOnly: settings.pairedOnly });
+      return json(response, 200, { waiting: pairing.waiting(), devices: pairing.devices() });
     }
     if (path === '/api/tvs/approve' && method === 'POST') {
       const sent = await body(request, 1000);
@@ -273,8 +272,8 @@ export function createHub({
       return pairing.remove(tv[1]) ? json(response, 200, {}) : json(response, 404, { problems: ['No such TV.'] });
     }
 
-    // Home Assistant for the TVs: which entity plays each role; the fire's buttons; "Only paired
-    // TVs"; the hub's name.
+    // Home Assistant for the TVs: which entity plays each role; the fire's buttons; the hub's
+    // name.
     const bridgeView = () => ({
       ...settings,
       buttons: settings.buttons.map((b) => ({ ...b, lastPressed: events.lastPressed(b.entity) })),
@@ -285,7 +284,7 @@ export function createHub({
     if (path === '/api/bridge' && method === 'PUT') {
       const sent = await body(request, 10_000);
       if (!sent || typeof sent !== 'object') return json(response, 400, { problems: ['That was not a setting.'] });
-      const next = { roles: { ...settings.roles }, buttons: settings.buttons, pairedOnly: settings.pairedOnly, name: settings.name };
+      const next = { roles: { ...settings.roles }, buttons: settings.buttons, name: settings.name };
       const problems = [];
       for (const [role, entity] of Object.entries(sent.roles ?? {})) {
         if (!Object.hasOwn(ROLES, role)) problems.push(`There is no role "${role}".`);
@@ -301,7 +300,6 @@ export function createHub({
           if (new Set(next.buttons.map((b) => b.entity)).size < next.buttons.length) problems.push('A button is listed twice.');
         }
       }
-      if ('pairedOnly' in sent) next.pairedOnly = sent.pairedOnly === true;
       if ('name' in sent) next.name = plainName(sent.name, 30) || 'Home';
       if (problems.length) return json(response, 400, { problems });
       settings = next;
@@ -392,10 +390,9 @@ export function createHub({
       device = pairing.check(/^Bearer ([A-Za-z0-9_-]+)$/.exec(auth)?.[1]);
       if (!device) return json(response, 401, { problem: 'This TV is not paired (any more). Pair it again.' }, NO_KEY);
     }
-    const calendarOpen = device || !settings.pairedOnly;
 
     if (path === '/plan.json' && method === 'GET') {
-      if (!calendarOpen) return json(response, 401, { problem: 'Only paired TVs may read the calendar.' }, NO_KEY);
+      if (!device) return json(response, 401, { problem: 'Pair this TV first.' }, NO_KEY);
       // The TV says which app it is and which stories it knows as it asks (?app=…&stories=…).
       const app = url.searchParams.get('app');
       if (device) pairing.seen(device, app);
@@ -412,7 +409,7 @@ export function createHub({
       return json(response, 200, readPlan(), OPEN);
     }
     if ((path === '/stories.json' || path === '/story-files.json') && method === 'GET') {
-      if (!calendarOpen) return json(response, 401, { problem: 'Only paired TVs may read the stories.' }, NO_KEY);
+      if (!device) return json(response, 401, { problem: 'Pair this TV first.' }, NO_KEY);
       if (path === '/stories.json') return json(response, 200, catalogue, OPEN);
       try {
         return send(response, 200, readFileSync(STORY_FILES), TYPES['.json'], OPEN);
