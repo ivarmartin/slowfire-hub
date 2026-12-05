@@ -28,7 +28,7 @@ half-built, or days be skipped. The planner asks twice before it does that.
 A TV pairs with the hub once, and from then on needs nothing else: no Home Assistant token, no
 address typed in (it finds the hub on the home network).
 
-1. On the TV, open Slowfire's settings and choose **Pair with the hub**. It shows a 4-digit code.
+1. On the TV, open Slowfire's settings and choose **Home Assistant**. It shows a 4-digit code.
 2. In the planner, open **TVs & the fire** and type that code. The TV is paired within a few
    seconds.
 
@@ -61,18 +61,18 @@ What can feed it:
   `surprise`, `water`, or a show such as `plane`:
 
   ```yaml
-  action: event
-  event: slowfire_show
-  event_data:
-    name: plane
+  actions:
+    - event: slowfire_show
+      event_data:
+        name: plane
   ```
 
 The fire needs no helpers and no automations in Home Assistant.
 
 ## Home Assistant
 
-The add-on asks for access to Home Assistant's API (Home Assistant asks you to allow it when you
-install or update to 0.5.0). With it the hub:
+The add-on has access to Home Assistant's API (granted with the add-on; Home Assistant does not ask).
+With it the hub:
 
 - **listens** for the buttons you picked and for the `slowfire_show` event (it hears every state
   change, and ignores all but your buttons);
