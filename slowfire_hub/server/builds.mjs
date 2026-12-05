@@ -16,7 +16,8 @@
 // The version to fetch is the one the TV reports (it reaches the hub on the open feed port, so
 // it is checked strictly), else the newest. If the TV's version is not published (a development
 // build) and nothing is cached, the newest is fetched meanwhile: a preview beats none. One fetch at a time; after a failure the next try
-// waits, longer each time and never the same length (nothing in Slowfire runs on a fixed beat).
+// of that version waits, longer each time and never the same length (nothing in Slowfire runs on a
+// fixed beat). A new version from the TV does not wait: it is worked on at once.
 import { createHash, verify } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -261,6 +262,11 @@ export function createUpdater({ base = BASE, dir, publicKey, fetcher = fetch, lo
       // With no TV to follow, look for a newer build about once a day.
       if (asked === null && target === null) later((20 + 8 * random()) * 3_600_000);
     } catch (error) {
+      if (target !== asked) {
+        // The TV moved on meanwhile: its new version is tried at once, not after a wait.
+        log(`could not fetch ${version ? `Slowfire ${version}` : 'the newest version'} (${error.message}); the TV now wants ${target}`);
+        return;
+      }
       // The TV's version is not there, and there is no preview at all: fetch the newest meanwhile.
       if (asked !== null && !current && error.status === 404) {
         try {
@@ -276,6 +282,7 @@ export function createUpdater({ base = BASE, dir, publicKey, fetcher = fetch, lo
         } catch (also) {
           log(`the newest could not be fetched either (${also.message})`);
         }
+        if (target !== asked) return; // (the TV moved on while the newest was fetched)
       }
       failures++;
       const wait = Math.min(6 * 3_600_000, 60_000 * 2 ** (failures - 1)) * (0.5 + random());
@@ -284,8 +291,8 @@ export function createUpdater({ base = BASE, dir, publicKey, fetcher = fetch, lo
       later(wait);
     } finally {
       busy = false;
+      if (target !== asked && !timer) run(); // the TV reported something else meanwhile
     }
-    if (target !== asked && !timer) run(); // the TV reported something else meanwhile
   }
 
   return {
@@ -302,23 +309,19 @@ export function createUpdater({ base = BASE, dir, publicKey, fetcher = fetch, lo
       }
       run();
     },
-    /** The TV reported its app version. */
+    /**
+     * The TV reported its app version. A new one is worked on at once (from the cache if it is
+     * there, else fetched), with any wait from earlier failures forgotten: only retrying the
+     * same version backs off.
+     */
     want(version) {
       if (!isVersion(version) || version === target) return;
       target = version;
-      if (timer && failures === 0) {
-        clearTimeout(timer); // only the once-a-day look; a retry after a failure keeps its wait
-        timer = null;
-      }
-      if (!timer) return void run();
-      // Waiting after a failure: a version already here is used at once (nothing to fetch).
-      cachedVersions(dir).then((versions) => {
-        if (versions.includes(version) && target === version && timer) {
-          clearTimeout(timer);
-          timer = null;
-          run();
-        }
-      });
+      failures = 0;
+      log(`the TV now runs Slowfire ${version}`);
+      clearTimeout(timer);
+      timer = null;
+      run(); // (if a fetch is running, this version follows as soon as it ends)
     },
     current: () => current,
     /** For tests: wait until nothing is running. */

@@ -183,15 +183,60 @@ test('the updater: a failure keeps what is cached and waits before trying again'
   await u.idle();
   assert.equal(u.current().version, '0.24.0'); // what the cache had
   assert.match(lines.at(-1), /could not fetch Slowfire 0\.25\.0 \(offline\)\. Trying again in about 60 seconds; the preview keeps Slowfire 0\.24\.0/);
-  const count = lines.length;
-  u.want('0.26.0'); // a new report does not hurry the retry
+  u.want('0.23.0'); // a new version: at once, from the cache (nothing to fetch)
   await u.idle();
-  assert.equal(lines.length, count);
-  u.want('0.23.0'); // unless it is already here
-  await new Promise((r) => setTimeout(r, 20));
-  await u.idle();
+  assert.ok(lines.includes('the TV now runs Slowfire 0.23.0'));
   assert.match(lines.at(-1), /using Slowfire 0\.23\.0/);
   assert.equal(u.current().version, '0.23.0');
+  u.stop();
+});
+
+test('the updater: a new version from the TV does not wait behind a retry of the old one', async () => {
+  const dir = temp();
+  const s = server({ '0.26.0': build('0.26.0'), '0.26.1': build('0.26.1') }, { latest: '0.26.1' });
+  let broken = '0.26.0'; // builds.slowfire.tv fails for this one
+  const fetcher = async (url) => {
+    if (url.includes(`/${broken}/`)) throw new Error('offline');
+    return s.fetcher(url);
+  };
+  const lines = [];
+  const u = createUpdater({ base: 'https://b.test', dir, publicKey, fetcher, log: (l) => lines.push(l), random: () => 0.5 });
+  await u.start('0.26.0');
+  await u.idle();
+  assert.match(lines.at(-1), /could not fetch Slowfire 0\.26\.0 \(offline\)\. Trying again in about 60 seconds/);
+  u.want('0.26.0'); // the same version again: it keeps its wait
+  await u.idle();
+  assert.match(lines.at(-1), /Trying again in about 60 seconds/);
+  u.want('0.26.1'); // the TV updated: fetched now, the old wait forgotten
+  await u.idle();
+  assert.equal(u.current().version, '0.26.1');
+  assert.deepEqual(lines.slice(-3), ['the TV now runs Slowfire 0.26.1', 'fetching Slowfire 0.26.1 from b.test', 'Slowfire 0.26.1 is ready (2 files, 0.0 MB)']);
+  // And a failure of the new version starts its own wait from the shortest, not the old one's.
+  broken = '0.26.2';
+  u.want('0.26.2');
+  await u.idle();
+  assert.match(lines.at(-1), /could not fetch Slowfire 0\.26\.2 \(offline\)\. Trying again in about 60 seconds; the preview keeps Slowfire 0\.26\.1/);
+  u.stop();
+});
+
+test('the updater: the TV moving on while a fetch runs is followed at once, even if that fetch fails', async () => {
+  const dir = temp();
+  const s = server({ '0.26.1': build('0.26.1') }, { latest: '0.26.1' });
+  let u;
+  const fetcher = async (url) => {
+    if (url.includes('/0.26.0/')) {
+      u.want('0.26.1'); // reported while 0.26.0 is being fetched
+      throw new Error('offline');
+    }
+    return s.fetcher(url);
+  };
+  const lines = [];
+  u = createUpdater({ base: 'https://b.test', dir, publicKey, fetcher, log: (l) => lines.push(l), random: () => 0.5 });
+  await u.start('0.26.0');
+  await u.idle();
+  await u.idle();
+  assert.equal(u.current().version, '0.26.1');
+  assert.ok(!lines.some((l) => /Trying again/.test(l)), lines.join(' | '));
   u.stop();
 });
 

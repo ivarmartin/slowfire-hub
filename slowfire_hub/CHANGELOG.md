@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+
+- **The preview follows the TV at once:** when the TV reports a new Slowfire version, the hub fetches it right away (or uses the copy it already has) instead of waiting out a retry of the version before. Only retrying the same version waits. The log now says "the TV now runs Slowfire X" when the TV's version changes.
+
 ## 0.5.0
 
 - **Pairing:** a TV pairs with the hub once (type the code it shows into the planner) and gets its own key. It then needs no Home Assistant token. Paired TVs can be renamed and removed; a removed TV's key stops working at once.
