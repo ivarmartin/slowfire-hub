@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.4
+
+- The get well gift is complete (needs Slowfire 0.37.0 on the TV): a doctor and a nurse take
+  turns keeping watch, visitors stay half an hour or more, and the last afternoon ends in a cheer.
+
 ## 0.5.3
 
 - **A new gift to book: Get well.** A small hospital tent with a green cross, a banner with your own words, a doctor fox and a patient, for as many days as you choose (1 to 30). It needs Slowfire 0.37.0 or newer on the TV; an older TV simply shows nothing for it.

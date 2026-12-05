@@ -62,7 +62,7 @@
     },
     "get-well": {
       "title": "Get well",
-      "summary": "For someone who is ill: the foxes put up a small hospital tent with a green cross and hang a banner with your own words. A doctor fox keeps watch for as many days as you choose; others bring flowers and soup. On the last day they cheer, and then take it all down.",
+      "summary": "For someone who is ill: the foxes put up a small hospital tent with a green cross and hang a banner with your own words. A doctor and a nurse take turns keeping watch over the patient for as many days as you choose, reading the chart, looking in at the tent and warming at the fire; others come by with baskets and gifts. On the last afternoon the patient sits up and they cheer, and then it is all taken down.",
       "buildDays": 0,
       "revealHour": 12,
       "tidyDays": 0,
