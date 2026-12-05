@@ -53,9 +53,13 @@ export function createBridge({ base, token, fetcher = fetch, now = Date.now }) {
       const t = now();
       const hit = cache.get(entity);
       if (hit && t - hit.at < CACHE) return hit.answer;
-      const answer = call(`/states/${encodeURIComponent(entity)}`)
-        .then((r) => r.json())
-        .then(({ state, attributes, last_changed }) => ({ state, attributes, last_changed }));
+      const answer = call(`/states/${encodeURIComponent(entity)}`).then(async (r) => {
+        // Anything but a state from Home Assistant is its failure (502), never the hub's.
+        const body = await r.json().catch(() => null);
+        if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Unreachable('Home Assistant answered something that is not a state');
+        const { state, attributes, last_changed } = body;
+        return { state, attributes, last_changed };
+      });
       answer.catch(() => cache.delete(entity)); // a failure is not kept
       cache.set(entity, { at: t, answer });
       if (cache.size > 100) cache.delete(cache.keys().next().value);
@@ -64,7 +68,9 @@ export function createBridge({ base, token, fetcher = fetch, now = Date.now }) {
 
     /** For the planner's pickers: the entities of some domains, with names (and an event's types). */
     async entities(domains) {
-      const all = await (await call('/states')).json();
+      const all = await (await call('/states')).json().catch(() => {
+        throw new Unreachable('Home Assistant answered something that is not a list of states');
+      });
       return (Array.isArray(all) ? all : [])
         .filter((s) => typeof s?.entity_id === 'string' && domains.includes(s.entity_id.split('.')[0]))
         .map((s) => ({

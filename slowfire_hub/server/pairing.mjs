@@ -7,7 +7,8 @@
 // removing a TV in the planner makes its key stop working at once.
 //
 // Waiting requests live in memory only (a restart forgets them; the TV simply asks again). At most
-// three wait at a time, each for ten minutes.
+// three wait at a time, each for ten minutes, and one per address: a device that asks again
+// replaces its own earlier request (so one device cannot take every place).
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 
@@ -43,24 +44,34 @@ export function createPairing({ file, now = Date.now, log = () => {} }) {
 
   /** request id -> { id, code, device, app, created, state, key?, deviceId?, answered? } */
   const requests = new Map();
+  // (A clock set back makes a time look negative: that counts as expired, never as forever.)
   const tidy = () => {
     const t = now();
     for (const [id, r] of requests) {
-      if (r.state === 'waiting' && t - r.created > EXPIRES * 1000) {
+      if (r.state === 'waiting' && (t - r.created > EXPIRES * 1000 || t < r.created)) {
         r.state = 'expired';
-        r.answered = r.created + EXPIRES * 1000;
+        r.answered = Math.min(r.created + EXPIRES * 1000, t);
         delete r.code;
       }
-      if (r.state !== 'waiting' && t - r.answered > KEPT) requests.delete(id);
+      if (r.state !== 'waiting' && (t - r.answered > KEPT || t < r.answered)) requests.delete(id);
     }
   };
   const waiting = () => [...requests.values()].filter((r) => r.state === 'waiting');
   let wrong = []; // when wrong codes were typed
 
   return {
-    /** A TV asks. Returns the answer for it, or null when three are waiting already (429). */
-    ask({ device, app } = {}) {
+    /**
+     * A TV asks (from `address`). Returns the answer for it, or null when three are waiting
+     * already (429). An earlier request from the same address is replaced: it expires.
+     */
+    ask({ device, app } = {}, address = '') {
       tidy();
+      for (const r of waiting()) {
+        if (r.address === address) {
+          Object.assign(r, { state: 'expired', answered: now() });
+          delete r.code;
+        }
+      }
       if (waiting().length >= WAITING_MAX) return null;
       const taken = new Set(waiting().map((r) => r.code));
       let code;
@@ -68,7 +79,7 @@ export function createPairing({ file, now = Date.now, log = () => {} }) {
       while (taken.has(code));
       const id = randomBytes(16).toString('base64url');
       const name = plain(device, 40) || 'A TV';
-      requests.set(id, { id, code, device: name, app: isVersion(app) ? app : null, created: now(), state: 'waiting' });
+      requests.set(id, { id, code, device: name, app: isVersion(app) ? app : null, created: now(), state: 'waiting', address });
       log(`a TV asked to pair (${name}); approve it in the planner with the code on its screen`);
       return { request: id, code, expires: EXPIRES };
     },
@@ -90,7 +101,7 @@ export function createPairing({ file, now = Date.now, log = () => {} }) {
     approve(code) {
       tidy();
       const t0 = now();
-      wrong = wrong.filter((at) => t0 - at < EXPIRES * 1000);
+      wrong = wrong.filter((at) => t0 - at >= 0 && t0 - at < EXPIRES * 1000);
       if (wrong.length >= WRONG_MAX) return { locked: Math.ceil((wrong[0] + EXPIRES * 1000 - t0) / 1000) };
       const typed = String(code ?? '').trim();
       const r = waiting().find((w) => w.code === typed);

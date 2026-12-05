@@ -25,6 +25,14 @@ import { ACTIONS, BUTTON_DOMAINS } from './ha-events.mjs';
 import { createPairing } from './pairing.mjs';
 
 export const API = 2; // the pairing contract's version, in /health
+/**
+ * Who may reach the planner: Home Assistant's ingress proxy (it lets only signed-in admins
+ * through), and this machine itself (for working on the hub). Anything else on the add-ons'
+ * network, another add-on say, is refused.
+ */
+export const PLANNER_FROM = ['172.30.32.2', '127.0.0.1', '::1'];
+/** An address as plain text: "::ffff:172.30.32.2" is 172.30.32.2. */
+export const addressOf = (request) => String(request.socket?.remoteAddress ?? '').replace(/^::ffff:/, '');
 const POSTS_PER_SECOND = 5; // to the fire, per TV
 
 const TYPES = {
@@ -215,6 +223,7 @@ export function createHub({
 
   // ---- The planner (through Home Assistant only) ----
   async function planner(request, response) {
+    if (!PLANNER_FROM.includes(addressOf(request))) return send(response, 403, 'Open the planner through Home Assistant.');
     // Home Assistant passes the page on under its own address; the path that reaches us is ours.
     const url = new URL(request.url ?? '/', 'http://hub');
     const path = url.pathname.replace(/\/{2,}/g, '/');
@@ -366,7 +375,7 @@ export function createHub({
     }
     if (path === '/pair' && method === 'POST') {
       const sent = await body(request, 2000);
-      const answer = pairing.ask(sent ?? {});
+      const answer = pairing.ask(sent ?? {}, addressOf(request));
       if (!answer) return json(response, 429, { problem: 'Three TVs are waiting to pair already. Try again in a few minutes.' }, OPEN);
       return json(response, 200, answer, OPEN);
     }
@@ -436,7 +445,7 @@ export function createHub({
     if (ha) {
       if (method !== 'GET') return send(response, 405, 'Not allowed.', undefined, OPEN);
       if (!device) return json(response, 401, { problem: 'Pair this TV first.' }, NO_KEY);
-      const entity = settings.roles[ha[1]];
+      const entity = Object.hasOwn(settings.roles, ha[1]) ? settings.roles[ha[1]] : null;
       if (!entity) return json(response, 404, { problem: `Nothing is picked for "${ha[1]}" in the planner.` }, OPEN);
       try {
         return json(response, 200, await bridge.state(entity), OPEN);

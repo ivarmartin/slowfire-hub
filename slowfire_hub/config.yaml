@@ -19,8 +19,9 @@ ports:
   8765/tcp: 8765
 ports_description:
   8765/tcp: Feed for Slowfire TVs (pairing, calendar, picked entities)
-# Home Assistant's API, through the Supervisor: the hub reads and presses the entities picked
-# for TVs, so a TV never needs a Home Assistant token.
+# Home Assistant's API, through the Supervisor: the hub listens for the buttons picked for the
+# fire and reads the entities picked for TVs (it never changes anything), so a TV never needs a
+# Home Assistant token.
 homeassistant_api: true
 # The preview's app (in /data/app) is fetched again when missing, so backups leave it out.
 # (Supervisor matches each glob with Python's PurePath.match against the full path of every

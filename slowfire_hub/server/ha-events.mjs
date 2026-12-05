@@ -9,13 +9,17 @@
 //   Assistant restarting is not a press);
 // - the event slowfire_show ({ name }), fired by an automation: a show, or a log, a surprise or
 //   water when the name says so.
-// If the connection drops it tries again after 2 to 10 seconds (random). The hub calls no
-// services: it only listens.
+// If the connection drops it tries again after 2 to 10 seconds (random). A link that has gone
+// quiet is noticed: Home Assistant must sign the hub in within 10 seconds, and answer a ping
+// (sent every 25 to 35 seconds) within 10, or the hub closes it and connects again. The hub calls
+// no services: it only listens.
 
 export const ACTIONS = ['log', 'surprise', 'water'];
 /** The kinds of entity a button can be. */
 export const BUTTON_DOMAINS = ['input_button', 'button', 'event', 'binary_sensor'];
 const QUIET = ['unavailable', 'unknown'];
+const ANSWER_MS = 10_000; // for signing in, and for a pong
+const PING_MS = 30_000; // about (25 to 35 s)
 
 /**
  * What a state change of a picked button means: an action, or null.
@@ -50,6 +54,31 @@ export function createHaEvents({ url, token, buttons, act, log = () => {}, Socke
   let warned = false;
   const pressed = new Map(); // entity -> when it was last pressed (for the planner)
   const refused = new Set(); // subscriptions Home Assistant refused (said once in the log)
+  let nextId = 3; // (1 and 2 are the subscriptions)
+  let pingTimer = null;
+  let answerTimer = null; // waiting for auth_ok or a pong
+  const quiet = () => {
+    clearTimeout(pingTimer);
+    clearTimeout(answerTimer);
+    pingTimer = answerTimer = null;
+  };
+  /** Home Assistant must answer within ANSWER_MS, or the link is given up. */
+  const expect = (what) => {
+    clearTimeout(answerTimer);
+    answerTimer = setTimeout(() => {
+      log(`Home Assistant did not answer (${what}); connecting again`);
+      drop();
+    }, ANSWER_MS);
+    answerTimer.unref?.();
+  };
+  const pingLater = () => {
+    clearTimeout(pingTimer);
+    pingTimer = setTimeout(() => {
+      send({ id: nextId++, type: 'ping' });
+      expect('a ping');
+    }, PING_MS * (0.83 + 0.34 * random()));
+    pingTimer.unref?.();
+  };
 
   function handle(message) {
     if (Array.isArray(message)) return message.forEach(handle);
@@ -58,7 +87,15 @@ export function createHaEvents({ url, token, buttons, act, log = () => {}, Socke
       log('Home Assistant did not accept the add-on\'s token');
       return socket?.close();
     }
+    if (message?.type === 'pong') {
+      clearTimeout(answerTimer);
+      answerTimer = null;
+      return pingLater();
+    }
     if (message?.type === 'auth_ok') {
+      clearTimeout(answerTimer);
+      answerTimer = null;
+      pingLater();
       state = 'connected';
       warned = false;
       log('connected to Home Assistant');
@@ -99,23 +136,46 @@ export function createHaEvents({ url, token, buttons, act, log = () => {}, Socke
     timer = null;
     if (stopped || !token) return;
     state = 'connecting';
+    let s;
     try {
-      socket = new Socket(url);
+      s = socket = new Socket(url);
     } catch (error) {
       return retry(error.message);
     }
-    socket.addEventListener('message', (e) => {
+    expect('signing in');
+    s.addEventListener('message', (e) => {
+      if (s !== socket) return; // (a link given up)
+      let message;
       try {
-        handle(JSON.parse(typeof e.data === 'string' ? e.data : String(e.data)));
+        message = JSON.parse(typeof e.data === 'string' ? e.data : String(e.data));
       } catch {
-        // Not JSON: ignored.
+        return; // not JSON: ignored
+      }
+      try {
+        handle(message);
+      } catch (error) {
+        log(`something went wrong with a message from Home Assistant: ${error.message}`);
       }
     });
-    socket.addEventListener('close', () => retry());
-    socket.addEventListener('error', () => {}); // (a close follows)
+    s.addEventListener('close', () => {
+      if (s === socket) retry();
+    });
+    s.addEventListener('error', () => {}); // (a close follows)
+  }
+  /** Give up this link (it has gone quiet) and connect again. */
+  function drop() {
+    const s = socket;
+    socket = null;
+    try {
+      s?.close();
+    } catch {
+      // (closing a dead link)
+    }
+    retry();
   }
   function retry(why) {
     socket = null;
+    quiet();
     if (stopped) return;
     if (state === 'connected' || !warned) log(`Home Assistant is not reachable${why ? ` (${why})` : ''}; trying again in a few seconds`);
     warned = true;
@@ -131,6 +191,7 @@ export function createHaEvents({ url, token, buttons, act, log = () => {}, Socke
     stop() {
       stopped = true;
       clearTimeout(timer);
+      quiet();
       socket?.close();
     },
     /** off (no token), connecting, connected or down. */

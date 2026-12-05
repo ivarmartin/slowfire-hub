@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { after, test } from 'node:test';
+import { after, mock, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createBridge } from '../slowfire_hub/server/bridge.mjs';
 import { createFire, showName } from '../slowfire_hub/server/fire.mjs';
@@ -322,4 +322,67 @@ test('the websocket: signs in with the token, listens to the two events, and com
   assert.equal(sockets.length, 2, 'connected again');
   assert.ok(!lines.some((l) => l.includes('secret-token')), 'the token is never logged');
   e.stop();
+});
+
+test('the websocket: a link gone quiet is given up (no sign-in, no pong), and a failing message is logged', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const sockets = [];
+    class FakeSocket extends EventTarget {
+      constructor() {
+        super();
+        this.sent = [];
+        this.readyState = 1;
+        sockets.push(this);
+      }
+      send(text) {
+        this.sent.push(JSON.parse(text));
+      }
+      close() {
+        this.readyState = 3; // (a half-open link: no close event ever comes)
+      }
+      say(message) {
+        this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(message) }));
+      }
+    }
+    const lines = [];
+    const e = createHaEvents({
+      url: 'ws://x',
+      token: 't',
+      buttons: () => [{ entity: 'input_button.b', action: 'log' }],
+      act: () => {
+        throw new Error('disk full');
+      },
+      log: (l) => lines.push(l),
+      Socket: FakeSocket,
+      random: () => 0.5,
+    });
+    e.start();
+    mock.timers.tick(10_001); // never signed in
+    assert.equal(sockets[0].readyState, 3, 'given up');
+    assert.equal(e.status(), 'down');
+    mock.timers.tick(6_001); // 2 + 8 × 0.5 s later: again
+    assert.equal(sockets.length, 2);
+    const s = sockets[1];
+    s.say({ type: 'auth_required' });
+    s.say({ type: 'auth_ok' });
+    assert.equal(e.status(), 'connected');
+    mock.timers.tick(30_001); // a ping…
+    const ping = s.sent.find((m) => m.type === 'ping');
+    assert.ok(ping && ping.id >= 3);
+    s.say({ id: ping.id, type: 'pong' }); // …answered: still connected
+    mock.timers.tick(10_001);
+    assert.equal(e.status(), 'connected');
+    mock.timers.tick(30_001); // the next ping, never answered
+    mock.timers.tick(10_001);
+    assert.equal(e.status(), 'down', 'no pong: given up');
+    mock.timers.tick(6_001);
+    const t = sockets[2];
+    t.say({ type: 'auth_ok' });
+    t.say({ type: 'event', event: { event_type: 'state_changed', data: { entity_id: 'input_button.b', old_state: { state: 'a' }, new_state: { state: 'b' } } } });
+    assert.ok(lines.some((l) => l.includes('disk full')), 'a failure while acting is logged, not swallowed');
+    e.stop();
+  } finally {
+    mock.timers.reset();
+  }
 });

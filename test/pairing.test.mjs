@@ -41,10 +41,12 @@ function homeAssistant() {
     const path = new URL(url).pathname;
     if (path === '/core/api/states') return Response.json(Object.values(states));
     const one = /^\/core\/api\/states\/(.+)$/.exec(path);
+    if (one && mock.nonsense) return new Response(mock.nonsense);
     if (one) return states[decodeURIComponent(one[1])] ? Response.json(states[decodeURIComponent(one[1])]) : new Response('', { status: 404 });
     return new Response('', { status: 404 });
   };
-  return { fetcher, calls, states };
+  const mock = { fetcher, calls, states, nonsense: null };
+  return mock;
 }
 
 /** A hub on two throwaway ports. */
@@ -171,16 +173,52 @@ test('pairing: denied', async () => {
   assert.equal((await h.admin('/api/tvs/approve', { method: 'POST', body: { code: asked.json.code } })).status, 400);
 });
 
-test('pairing: three may wait, a fourth gets 429', async () => {
-  const h = await hub();
-  const codes = new Set();
-  for (let i = 0; i < 3; i++) {
-    const r = await h.tv('/pair', { method: 'POST', body: { device: `TV ${i}` } });
-    assert.equal(r.status, 200);
-    codes.add(r.json.code);
-  }
+test('pairing: three may wait (a fourth gets 429), one per address: asking again replaces', async () => {
+  const p = createPairing({ file: join(temp(), 'devices.json') });
+  const first = p.ask({ device: 'TV A' }, '192.168.1.10');
+  const codes = new Set([first.code, p.ask({ device: 'TV B' }, '192.168.1.11').code, p.ask({ device: 'TV C' }, '192.168.1.12').code]);
   assert.equal(codes.size, 3, 'codes are unique among the waiting');
-  assert.equal((await h.tv('/pair', { method: 'POST', body: { device: 'TV 4' } })).status, 429);
+  assert.equal(p.ask({ device: 'TV D' }, '192.168.1.13'), null, 'a fourth: 429');
+  const again = p.ask({ device: 'TV A' }, '192.168.1.10');
+  assert.ok(again, 'the same device asking again is not shut out');
+  assert.deepEqual(p.poll(first.request), { state: 'expired' }, 'its earlier request is replaced');
+  assert.equal(p.waiting().length, 3);
+
+  // Over HTTP: one device cannot take every place.
+  const h = await hub();
+  const one = await h.tv('/pair', { method: 'POST', body: { device: 'Spammer' } });
+  const two = await h.tv('/pair', { method: 'POST', body: { device: 'Spammer' } });
+  assert.equal(two.status, 200);
+  assert.deepEqual((await h.tv(`/pair/${one.json.request}`)).json, { state: 'expired' });
+  assert.equal((await h.admin('/api/tvs')).json.waiting.length, 1);
+});
+
+test('pairing: a clock set back counts as expired, not as forever', () => {
+  let t = Date.parse('2026-12-05T10:00:00Z');
+  const p = createPairing({ file: join(temp(), 'devices.json'), now: () => t });
+  const asked = p.ask({ device: 'TV' });
+  t -= 3_600_000;
+  assert.deepEqual(p.poll(asked.request), { state: 'expired' });
+  const again = p.ask({ device: 'TV' });
+  const wrong = String((Number(again.code) + 1) % 10_000).padStart(4, '0');
+  for (let i = 0; i < 5; i++) p.approve(wrong);
+  t -= 60_000; // wrong codes "in the future" no longer lock approving
+  assert.ok(!p.approve(again.code).locked);
+});
+
+test('the planner answers only Home Assistant\'s ingress (and this machine)', async () => {
+  const h = createHub({ data: temp(), web: WEB, version: '0.5.0', bridge: createBridge({ base: 'http://x', token: undefined }), log: () => {} });
+  const ask = (address) =>
+    new Promise((resolve) => {
+      const response = { headersSent: false, writeHead: (status) => resolve(status), end: () => {} };
+      h.planner({ method: 'GET', url: '/api/tvs', headers: {}, socket: { remoteAddress: address } }, response);
+    });
+  assert.equal(await ask('172.30.32.2'), 200, 'ingress');
+  assert.equal(await ask('::ffff:172.30.32.2'), 200);
+  assert.equal(await ask('127.0.0.1'), 200, 'this machine');
+  assert.equal(await ask('::1'), 200);
+  assert.equal(await ask('172.30.33.5'), 403, 'another add-on');
+  assert.equal(await ask('192.168.1.50'), 403, 'the home network');
 });
 
 test('pairing: a request expires after ten minutes, and its code no longer works', () => {
@@ -262,13 +300,21 @@ test('the bridge: a picked role is read; nothing else is reachable', async () =>
   assert.ok(h.ha.calls.every((c) => c.auth === 'Bearer ha-token' && c.method === 'GET'), 'the token goes only to Home Assistant; it only reads');
 
   assert.equal((await h.tv('/ha/state/light', { key })).status, 404, 'no such role');
+  const before404 = h.ha.calls.length;
+  assert.equal((await h.tv('/ha/state/constructor', { key })).status, 404, 'not a role, though every object has one');
+  assert.equal(h.ha.calls.length, before404, 'Home Assistant is not asked');
   assert.equal((await h.tv('/ha/state/weather', { method: 'POST', key })).status, 405);
   assert.equal((await h.tv('/ha/press/log', { method: 'POST', key })).status, 404, 'no pressing any more');
   assert.ok(!h.lines.some((l) => l.includes('ha-token')), 'the token is never logged');
 
-  // Home Assistant gone: 502.
+  // Home Assistant gone, or answering nonsense: 502, never 500.
   h.ha.states['input_boolean.campfire_frost'] = undefined;
   assert.equal((await h.tv('/ha/state/frost', { key })).status, 502);
+  h.ha.nonsense = 'null';
+  t += 20_000;
+  assert.equal((await h.tv('/ha/state/weather', { key })).status, 502, 'a null body');
+  h.ha.nonsense = '<html>';
+  assert.equal((await h.tv('/ha/state/weather', { key })).status, 502, 'not JSON');
 });
 
 test('the planner only takes JSON for changes (a page elsewhere cannot post a form to it)', async () => {
