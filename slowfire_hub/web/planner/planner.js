@@ -3,7 +3,7 @@
 // Every change is saved at once to the hub (api/plan), where the TV reads it within a minute.
 // No packages: plain browser code. plan.mjs (the day arithmetic and the checks) is shared with
 // the server.
-import { clashes, dateOf, dayOf, occurrences, shift, span, underWay, zoneOf } from './plan.mjs';
+import { clashes, dateOf, dayOf, extraDays, occurrences, shift, span, underWay, zoneOf } from './plan.mjs';
 
 const $ = (id) => document.getElementById(id);
 const COLUMN = 42; // px per day (planner.css: --col)
@@ -179,9 +179,10 @@ function drawRows() {
       bar.classList.toggle('clash', clashes(booking, plan, catalogue, firstDay, lastDay).length > 0);
       const { first } = span({ ...booking, day }, story);
       bar.style.left = `${column(first) * COLUMN + 2}px`;
-      bar.style.width = `${(story.buildDays + 1 + story.tidyDays) * COLUMN - 4}px`;
+      const more = extraDays(booking, story); // (a story as long as the booking says: the get well gift)
+      bar.style.width = `${(story.buildDays + 1 + more + story.tidyDays) * COLUMN - 4}px`;
       bar.title = `${nameOf(booking)}: from ${pretty(first)}, the day is ${pretty(day)}${story.repeat === 'yearly' ? ' (every year)' : ''}`;
-      for (const [kind, days] of [['build', story.buildDays], ['big', 1], ['tidy', story.tidyDays]]) {
+      for (const [kind, days] of [['build', story.buildDays], ['big', 1 + more], ['tidy', story.tidyDays]]) {
         const part = document.createElement('div');
         part.className = kind;
         part.style.flex = `${days} 0 0`;

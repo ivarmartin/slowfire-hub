@@ -1,5 +1,5 @@
 {
-  "about": "Stories in the app's own code, for the hub's planner (pnpm hub adds every story file from slowfire/stories/ to this list when it copies it to the hub). There are none in code now: the birthday is a story file. 'buildDays': days of building before the big day; 'revealHour': the hour of the big day when everything is revealed; 'tidyDays': days of clearing away afterwards.",
+  "about": "Stories in the app's own code, for the hub's planner (pnpm hub adds every story file from campfire/stories/ to this list when it copies it to the hub). There are none in code now: the birthday is a story file. 'buildDays': days of building before the big day; 'revealHour': the hour of the big day when everything is revealed; 'tidyDays': days of clearing away afterwards.",
   "stories": {
     "advent-star": {
       "title": "Advent star",
@@ -58,6 +58,32 @@
       "settings": [],
       "repeat": "yearly",
       "zone": "tree",
+      "file": true
+    },
+    "get-well": {
+      "title": "Get well",
+      "summary": "For someone who is ill: the foxes put up a small hospital tent with a green cross and hang a banner with your own words. A doctor fox keeps watch for as many days as you choose; others bring flowers and soup. On the last day they cheer, and then take it all down.",
+      "buildDays": 0,
+      "revealHour": 12,
+      "tidyDays": 0,
+      "settings": [
+        {
+          "key": "text",
+          "label": "Words on the banner (your own, up to 28 letters)",
+          "type": "text",
+          "default": ""
+        },
+        {
+          "key": "days",
+          "label": "How many days it stays",
+          "type": "number",
+          "min": 1,
+          "max": 30,
+          "default": 3
+        }
+      ],
+      "lasts": "days",
+      "zone": "right",
       "file": true
     },
     "lucia": {

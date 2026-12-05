@@ -29,9 +29,24 @@ export function shift(day, count) {
   return dayOf(new Date(at.getFullYear(), at.getMonth(), at.getDate() + count));
 }
 
+/**
+ * How many days longer than one this booking's show goes on: for a story whose length the
+ * booking sets (`lasts` names its number setting, e.g. "days": the get well gift), that number
+ * less one; otherwise 0.
+ */
+export function extraDays(booking, story) {
+  if (!story.lasts) return 0;
+  const setting = (story.settings ?? []).find((s) => s.key === story.lasts);
+  const days = Number(booking.settings?.[story.lasts] ?? setting?.default ?? 1);
+  return Number.isFinite(days) ? Math.max(0, Math.round(days) - 1) : 0;
+}
+
 /** The first and last day a booking shows anything, given its story from the catalogue. */
 export function span(booking, story) {
-  return { first: shift(booking.day, -story.buildDays), last: shift(booking.day, story.tidyDays) };
+  return {
+    first: shift(booking.day, -story.buildDays),
+    last: shift(booking.day, story.tidyDays + extraDays(booking, story)),
+  };
 }
 
 /**

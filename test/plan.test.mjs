@@ -75,3 +75,11 @@ test('two stories on the same ground at the same time clash; on different ground
   assert.deepEqual(clashes(a, plan, cat, '2030-01-01', '2030-12-31').map((x) => x.other.id), ['b']); // (across covers left)
   assert.deepEqual(clashes(c, plan, cat, '2030-01-01', '2030-12-31'), []);
 });
+test('a story as long as its booking says (lasts): its span grows with the days', async () => {
+  const { span, extraDays } = await import('../slowfire_hub/web/planner/plan.mjs');
+  const story = { buildDays: 0, tidyDays: 0, lasts: 'days', settings: [{ key: 'days', type: 'number', default: 3 }] };
+  assert.equal(extraDays({ day: '2026-12-08', settings: { days: 5 } }, story), 4);
+  assert.deepEqual(span({ day: '2026-12-08', settings: { days: 5 } }, story), { first: '2026-12-08', last: '2026-12-12' });
+  assert.equal(extraDays({ day: '2026-12-08', settings: {} }, story), 2, 'the default when not set');
+  assert.equal(extraDays({ day: '2026-12-08', settings: { days: 5 } }, { buildDays: 5, tidyDays: 1 }), 0);
+});

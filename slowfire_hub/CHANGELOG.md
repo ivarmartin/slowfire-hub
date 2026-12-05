@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.3
+
+- **A new gift to book: Get well.** A small hospital tent with a green cross, a banner with your own words, a doctor fox and a patient, for as many days as you choose (1 to 30). It needs Slowfire 0.37.0 or newer on the TV; an older TV simply shows nothing for it.
+- The planner can show stories whose length the booking sets: the bar on the calendar is as long as the days you choose, and clashes with other bookings are worked out from that.
+
 ## 0.5.2
 
 - **The calendar is for paired TVs only, always.** The "Only paired TVs" switch is gone: the calendar and the stories hold names and birthdays, so nothing on the home network reads them without a TV's key. A TV that has not paired yet: pair it from its Settings (Slowfire 0.35.0 or newer reads the calendar with its key).
