@@ -19,6 +19,8 @@ ports:
 ports_description:
   8765/tcp: Calendar feed for the Slowfire app (read-only)
 # The preview's app (in /data/app) is fetched again when missing, so backups leave it out.
+# (Supervisor matches each glob with Python's PurePath.match against the full path of every
+# item under the add-on's data folder, from the right; an excluded folder is skipped with all
+# its contents. So "app" drops /data/app and everything in it, and nothing else we keep.)
 backup_exclude:
   - "app"
-  - "app/*"
