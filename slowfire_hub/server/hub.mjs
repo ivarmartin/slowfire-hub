@@ -5,22 +5,27 @@
 //   so only people signed in to Home Assistant as admins reach it. Here the calendar is changed,
 //   TVs are approved and removed, and the Home Assistant entities for the TVs are picked.
 // - The feed (8765), open on the home network. Anyone can ask whether this is a hub (/health) and
-//   ask to pair (/pair). With its key a paired TV reads the calendar and story files, and reads or
-//   presses the Home Assistant entities picked for it (/ha/…). Until "Only paired TVs" is
-//   switched on in the planner, the calendar and story files stay open without a key, as before
-//   0.5.0. A key that is wrong or removed always gets 401, so the TV knows to pair again.
+//   ask to pair (/pair). With its key a paired TV reads the calendar and story files, shares the
+//   one fire the hub keeps (/fire: fire.mjs), and reads the Home Assistant entities picked for it
+//   (/ha/state/…). Until "Only paired TVs" is switched on in the planner, the calendar and story
+//   files stay open without a key, as before 0.5.0. A key that is wrong or removed always gets
+//   401, so the TV knows to pair again.
 //
 // Everything kept is in the data folder (HUB_DATA; /data in the add-on, in Home Assistant's
 // backups): plan.json (and plan.previous.json), tv.json (what a TV last said), devices.json (the
 // paired TVs: names and the sha256 of each key, never the keys), bridge.json (the picked
-// entities, "Only paired TVs", the hub's name), and app/ (the preview's app, left out of backups).
+// entities and buttons, "Only paired TVs", the hub's name), fire.json (the fire), and app/ (the
+// preview's app, left out of backups).
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
 import { clean } from '../web/planner/plan.mjs'; // (shared with the planner page)
-import { BUTTONS, ROLES, Unreachable, fits } from './bridge.mjs';
+import { ROLES, Unreachable, fits, isEntity } from './bridge.mjs';
+import { KINDS, createFire } from './fire.mjs';
+import { ACTIONS, BUTTON_DOMAINS } from './ha-events.mjs';
 import { createPairing } from './pairing.mjs';
 
-export const API = 1; // the pairing contract's version, in /health
+export const API = 2; // the pairing contract's version, in /health
+const POSTS_PER_SECOND = 5; // to the fire, per TV
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -71,15 +76,51 @@ const plainName = (text, max) =>
     .trim();
 
 /**
+ * A button for the fire, as the planner sends it: { entity, action } (pressed / turned on), or for
+ * an event entity { entity, actions: { <event_type>: action } }. Returns the clean button, or
+ * { problem }.
+ */
+function button(sent) {
+  const entity = sent?.entity;
+  if (!isEntity(entity) || !BUTTON_DOMAINS.includes(entity.split('.')[0])) {
+    return { problem: `${String(entity).slice(0, 80)} cannot be a button (an input_button, button, event or binary_sensor).` };
+  }
+  if (entity.startsWith('event.')) {
+    const actions = {};
+    for (const [type, action] of Object.entries(sent.actions ?? {})) {
+      if (!/^[a-z0-9_]{1,40}$/.test(type)) return { problem: `"${String(type).slice(0, 40)}" is not an event type.` };
+      if (action === null || action === '' || action === 'nothing') continue;
+      if (!ACTIONS.includes(action)) return { problem: `"${action}" is not something a button can do.` };
+      actions[type] = action;
+    }
+    return { entity, actions };
+  }
+  if (!ACTIONS.includes(sent.action)) return { problem: `Choose what ${entity} does: log, surprise or water.` };
+  return { entity, action: sent.action };
+}
+
+/**
  * @param {object} o
  * @param {string} o.data the data folder
  * @param {string} o.web the web folder (planner, catalogue, story files)
  * @param {string} o.version the hub's version (config.yaml)
  * @param {object | null} o.updater the preview's app (builds.mjs), or null
- * @param {object} o.bridge Home Assistant (bridge.mjs)
+ * @param {object} o.bridge reading Home Assistant (bridge.mjs)
+ * @param {(hub: { buttons: () => object[], act: Function }) => object} [o.listen] starts listening
+ *   to Home Assistant (ha-events.mjs); returns { status(), lastPressed(entity) }
+ * @param {() => number} [o.now]
  * @param {(line: string) => void} [o.log]
  */
-export function createHub({ data, web, version, updater = null, bridge, log = (line) => console.log(`${new Date().toISOString()} ${line}`) }) {
+export function createHub({
+  data,
+  web,
+  version,
+  updater = null,
+  bridge,
+  listen = () => ({ status: () => 'off', lastPressed: () => null }),
+  now = Date.now,
+  log = (line) => console.log(`${new Date().toISOString()} ${line}`),
+}) {
   mkdirSync(data, { recursive: true });
   const PLAN = join(data, 'plan.json');
   const SEEN = join(data, 'tv.json');
@@ -87,6 +128,7 @@ export function createHub({ data, web, version, updater = null, bridge, log = (l
   const STORY_FILES = join(web, 'story-files.json');
   const catalogue = JSON.parse(readFileSync(join(web, 'stories.json'), 'utf8'));
   const pairing = createPairing({ file: join(data, 'devices.json'), log });
+  const fire = createFire({ file: join(data, 'fire.json'), now });
 
   // What a TV said when it last asked for the calendar: its app version and the stories it knows
   // (so the planner can warn when a booking needs a newer app).
@@ -97,11 +139,13 @@ export function createHub({ data, web, version, updater = null, bridge, log = (l
     // Not seen yet.
   }
 
-  // The bridge's settings: which entity plays each role, "Only paired TVs", the hub's name.
-  let settings = { roles: {}, pairedOnly: false, name: 'Home' };
+  // The bridge's settings: which entity plays each role, the fire's buttons, "Only paired TVs",
+  // the hub's name.
+  let settings = { roles: {}, buttons: [], pairedOnly: false, name: 'Home' };
   try {
     const saved = JSON.parse(readFileSync(SETTINGS, 'utf8'));
     for (const [role, entity] of Object.entries(saved.roles ?? {})) if (fits(role, entity)) settings.roles[role] = entity;
+    settings.buttons = (Array.isArray(saved.buttons) ? saved.buttons : []).map(button).filter((b) => !b.problem);
     settings.pairedOnly = saved.pairedOnly === true;
     settings.name = plainName(saved.name, 30) || 'Home';
   } catch {
@@ -111,6 +155,15 @@ export function createHub({ data, web, version, updater = null, bridge, log = (l
     writeFileSync(SETTINGS + '.new', JSON.stringify(settings, null, 2) + '\n');
     renameSync(SETTINGS + '.new', SETTINGS);
   };
+
+  // Home Assistant's buttons and automations act on the fire.
+  const events = listen({
+    buttons: () => settings.buttons,
+    act: (kind, from, { entity, name } = {}) => {
+      const h = fire.act(kind, { from, name });
+      if (h) log(`the fire: ${kind}${h.result ? ` (${h.result})` : ''}${h.name ? ` "${h.name}"` : ''}, from ${entity ?? from}`);
+    },
+  });
 
   /** The calendar as saved; an empty one if there is none yet or the file is damaged. */
   function readPlan() {
@@ -211,14 +264,19 @@ export function createHub({ data, web, version, updater = null, bridge, log = (l
       return pairing.remove(tv[1]) ? json(response, 200, {}) : json(response, 404, { problems: ['No such TV.'] });
     }
 
-    // Home Assistant for the TVs: which entity plays each role; "Only paired TVs"; the hub's name.
-    if (path === '/api/bridge' && method === 'GET') {
-      return json(response, 200, { ...settings, available: bridge.available() });
-    }
+    // Home Assistant for the TVs: which entity plays each role; the fire's buttons; "Only paired
+    // TVs"; the hub's name.
+    const bridgeView = () => ({
+      ...settings,
+      buttons: settings.buttons.map((b) => ({ ...b, lastPressed: events.lastPressed(b.entity) })),
+      available: bridge.available(),
+      connection: events.status(),
+    });
+    if (path === '/api/bridge' && method === 'GET') return json(response, 200, bridgeView());
     if (path === '/api/bridge' && method === 'PUT') {
       const sent = await body(request, 10_000);
       if (!sent || typeof sent !== 'object') return json(response, 400, { problems: ['That was not a setting.'] });
-      const next = { roles: { ...settings.roles }, pairedOnly: settings.pairedOnly, name: settings.name };
+      const next = { roles: { ...settings.roles }, buttons: settings.buttons, pairedOnly: settings.pairedOnly, name: settings.name };
       const problems = [];
       for (const [role, entity] of Object.entries(sent.roles ?? {})) {
         if (!Object.hasOwn(ROLES, role)) problems.push(`There is no role "${role}".`);
@@ -226,18 +284,29 @@ export function createHub({ data, web, version, updater = null, bridge, log = (l
         else if (fits(role, entity)) next.roles[role] = entity;
         else problems.push(`${entity} cannot be the ${role}: it must be a ${ROLES[role]}.`);
       }
+      if ('buttons' in sent) {
+        if (!Array.isArray(sent.buttons) || sent.buttons.length > 20) problems.push('Up to 20 buttons.');
+        else {
+          next.buttons = sent.buttons.map(button);
+          problems.push(...next.buttons.filter((b) => b.problem).map((b) => b.problem));
+          if (new Set(next.buttons.map((b) => b.entity)).size < next.buttons.length) problems.push('A button is listed twice.');
+        }
+      }
       if ('pairedOnly' in sent) next.pairedOnly = sent.pairedOnly === true;
       if ('name' in sent) next.name = plainName(sent.name, 30) || 'Home';
       if (problems.length) return json(response, 400, { problems });
       settings = next;
       saveSettings();
-      return json(response, 200, { ...settings, available: bridge.available() });
+      return json(response, 200, bridgeView());
     }
+    if (path === '/api/fire' && method === 'GET') return json(response, 200, fire.view(url.searchParams.get('since') ?? 0));
     if (path === '/api/ha/entities' && method === 'GET') {
+      // For a role's picker (?role=weather), or for the fire's buttons (?buttons).
       const role = url.searchParams.get('role');
-      if (!Object.hasOwn(ROLES, role)) return json(response, 404, { problems: ['No such role.'] });
+      const domains = url.searchParams.has('buttons') ? BUTTON_DOMAINS : Object.hasOwn(ROLES, role) ? [ROLES[role]] : null;
+      if (!domains) return json(response, 404, { problems: ['No such role.'] });
       try {
-        return json(response, 200, await bridge.entities(ROLES[role]));
+        return json(response, 200, await bridge.entities(domains));
       } catch (error) {
         return json(response, 502, { problems: [error.message] });
       }
@@ -271,6 +340,17 @@ export function createHub({ data, web, version, updater = null, bridge, log = (l
     'Access-Control-Max-Age': '600',
   };
   const NO_KEY = { ...OPEN, 'WWW-Authenticate': 'Bearer' };
+
+  // At most POSTS_PER_SECOND posts to the fire per TV.
+  const posts = new Map(); // device id -> times (ms) in the last second
+  const postAllowed = (id) => {
+    const t = now();
+    const recent = (posts.get(id) ?? []).filter((at) => t - at < 1000);
+    if (recent.length >= POSTS_PER_SECOND) return false;
+    recent.push(t);
+    posts.set(id, recent);
+    return true;
+  };
 
   async function feed(request, response) {
     const method = request.method;
@@ -332,22 +412,34 @@ export function createHub({ data, web, version, updater = null, bridge, log = (l
       }
     }
 
-    // Home Assistant, for paired TVs only: the entity picked for a role, nothing else.
-    const ha = /^\/ha\/(state|press)\/([a-z]{1,20})$/.exec(path);
-    if (ha) {
-      const [, action, role] = ha;
-      if ((action === 'state' && method !== 'GET') || (action === 'press' && method !== 'POST')) {
-        return send(response, 405, 'Not allowed.', undefined, OPEN);
-      }
+    // The fire, for paired TVs: how it is, and what happened since the TV last asked.
+    if (path === '/fire' && method === 'GET') {
       if (!device) return json(response, 401, { problem: 'Pair this TV first.' }, NO_KEY);
-      const entity = settings.roles[role];
-      if (!entity || (action === 'press' && !BUTTONS.includes(role))) {
-        return json(response, 404, { problem: `Nothing is picked for "${role}" in the planner.` }, OPEN);
-      }
+      return json(response, 200, fire.view(url.searchParams.get('since')), OPEN);
+    }
+    const toFire = /^\/fire\/([a-z]{1,20})$/.exec(path);
+    if (toFire) {
+      if (method !== 'POST') return send(response, 405, 'Not allowed.', undefined, OPEN);
+      if (!device) return json(response, 401, { problem: 'Pair this TV first.' }, NO_KEY);
+      const kind = toFire[1];
+      if (!KINDS.includes(kind)) return json(response, 404, { problem: `The fire knows no "${kind}".` }, OPEN);
+      if (!postAllowed(device.id)) return json(response, 429, { problem: 'Too many at once.' }, OPEN);
+      const sent = kind === 'show' ? await body(request, 1000) : undefined;
+      const h = fire.act(kind, { from: 'tv', name: sent?.name });
+      if (!h) return json(response, 400, { problem: 'A show needs a name (a word, a to z).' }, OPEN);
+      const { seq, result, seed, name } = h;
+      return json(response, 200, { seq, kind, ...(result ? { result } : {}), ...(seed !== undefined ? { seed } : {}), ...(name ? { name } : {}) }, OPEN);
+    }
+
+    // Home Assistant, for paired TVs only: the entity picked for a role, nothing else.
+    const ha = /^\/ha\/state\/([a-z]{1,20})$/.exec(path);
+    if (ha) {
+      if (method !== 'GET') return send(response, 405, 'Not allowed.', undefined, OPEN);
+      if (!device) return json(response, 401, { problem: 'Pair this TV first.' }, NO_KEY);
+      const entity = settings.roles[ha[1]];
+      if (!entity) return json(response, 404, { problem: `Nothing is picked for "${ha[1]}" in the planner.` }, OPEN);
       try {
-        if (action === 'state') return json(response, 200, await bridge.state(entity), OPEN);
-        if (!(await bridge.press(entity))) return json(response, 429, { problem: 'Pressed a moment ago.' }, OPEN);
-        return send(response, 204, '', undefined, OPEN);
+        return json(response, 200, await bridge.state(entity), OPEN);
       } catch (error) {
         if (!(error instanceof Unreachable)) throw error;
         return json(response, 502, { problem: error.message }, OPEN);
@@ -364,5 +456,5 @@ export function createHub({ data, web, version, updater = null, bridge, log = (l
       else response.end();
     });
 
-  return { planner: guard(planner), feed: guard(feed), pairing, settings: () => settings };
+  return { planner: guard(planner), feed: guard(feed), pairing, fire, settings: () => settings };
 }

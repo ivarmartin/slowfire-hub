@@ -2,18 +2,21 @@
 // gets its settings and its two ports:
 // - 8099, the planner, through Home Assistant's sidebar ("ingress"), for admins.
 // - 8765, the feed, on the home network: TVs pair, read the calendar and story files, and (once
-//   paired) read and press the Home Assistant entities picked for them.
+//   paired) share the hub's fire and read the Home Assistant entities picked for them.
 //
 // The planner's preview is the Slowfire app itself, at app/. The hub fetches it from
 // builds.slowfire.tv (the version the TV reports, else the newest) and checks its signature and
 // every file before serving it: see builds.mjs.
 //
 // Home Assistant itself is reached through the Supervisor, with the token Home Assistant gives the
-// add-on (homeassistant_api in config.yaml): see bridge.mjs.
+// add-on (homeassistant_api in config.yaml): reading the picked entities (bridge.mjs), and
+// listening for the fire's buttons and the slowfire_show event (ha-events.mjs). It calls no
+// services.
 //
 // For working on the hub without Home Assistant: HUB_DATA (the data folder), HUB_PLANNER_PORT,
-// HUB_FEED_PORT, HUB_BUILDS and HUB_BUILDS_KEY (a test builds server and its key), HUB_HA_API (a
-// stand-in for http://supervisor/core/api; its token in SUPERVISOR_TOKEN).
+// HUB_FEED_PORT, HUB_BUILDS and HUB_BUILDS_KEY (a test builds server and its key), HUB_HA_API and
+// HUB_HA_WS (stand-ins for http://supervisor/core/api and ws://supervisor/core/websocket; the
+// token in SUPERVISOR_TOKEN).
 import { createPublicKey } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -21,6 +24,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createBridge } from './bridge.mjs';
 import { BASE, createUpdater } from './builds.mjs';
+import { createHaEvents } from './ha-events.mjs';
 import { createHub } from './hub.mjs';
 
 const WEB = fileURLToPath(new URL('../web', import.meta.url));
@@ -58,7 +62,20 @@ const token = process.env.SUPERVISOR_TOKEN;
 const bridge = createBridge({ base: process.env.HUB_HA_API ?? 'http://supervisor/core/api', token });
 if (!token) console.log('No Home Assistant access (no SUPERVISOR_TOKEN): paired TVs cannot reach Home Assistant.');
 
-const hub = createHub({ data: DATA, web: WEB, version, updater, bridge });
+const log = (line) => console.log(`${new Date().toISOString()} ${line}`);
+const hub = createHub({
+  data: DATA,
+  web: WEB,
+  version,
+  updater,
+  bridge,
+  log,
+  listen: ({ buttons, act }) => {
+    const events = createHaEvents({ url: process.env.HUB_HA_WS ?? 'ws://supervisor/core/websocket', token, buttons, act, log });
+    events.start();
+    return events;
+  },
+});
 createServer(hub.planner).listen(PLANNER_PORT, () => console.log(`Slowfire Hub ${version}. Planner on port ${PLANNER_PORT}`));
 createServer(hub.feed).listen(FEED_PORT, () => console.log(`Feed for TVs on port ${FEED_PORT}`));
 

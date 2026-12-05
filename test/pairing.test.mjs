@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createBridge } from '../slowfire_hub/server/bridge.mjs';
+import { createHaEvents } from '../slowfire_hub/server/ha-events.mjs';
 import { createHub } from '../slowfire_hub/server/hub.mjs';
 import { createPairing } from '../slowfire_hub/server/pairing.mjs';
 
@@ -28,9 +29,10 @@ after(() => {
 /** A stand-in for Home Assistant's API: a few entities, and a record of the presses. */
 function homeAssistant() {
   const states = {
-    'sun.sun': { entity_id: 'sun.sun', state: 'above_horizon', attributes: { elevation: 12, friendly_name: 'Sun' }, last_changed: '2026-12-05T08:00:00Z', context: { id: 'x' } },
-    'input_number.campfire_fuel': { entity_id: 'input_number.campfire_fuel', state: '42.0', attributes: { min: 0, max: 100, friendly_name: 'Campfire fuel' }, last_changed: '2026-12-05T09:00:00Z' },
-    'input_button.campfire_log': { entity_id: 'input_button.campfire_log', state: 'unknown', attributes: { friendly_name: 'Add a log' }, last_changed: '2026-12-05T09:00:00Z' },
+    'weather.forecast_home': { entity_id: 'weather.forecast_home', state: 'snowy', attributes: { temperature: -3, friendly_name: 'Forecast Home' }, last_changed: '2026-12-05T08:00:00Z', context: { id: 'x' } },
+    'input_boolean.campfire_frost': { entity_id: 'input_boolean.campfire_frost', state: 'on', attributes: { friendly_name: 'Campfire frost' }, last_changed: '2026-12-05T09:00:00Z' },
+    'event.white_button_action': { entity_id: 'event.white_button_action', state: '2026-12-05T09:00:00Z', attributes: { event_type: 'single_press', event_types: ['single_press', 'multi_press', 'long_press_end'], friendly_name: 'White button' }, last_changed: '2026-12-05T09:00:00Z' },
+    'input_button.campfire_log': { entity_id: 'input_button.campfire_log', state: 'unknown', attributes: { friendly_name: 'Campfire log' }, last_changed: '2026-12-05T09:00:00Z' },
     'light.kitchen': { entity_id: 'light.kitchen', state: 'on', attributes: {}, last_changed: '2026-12-05T09:00:00Z' },
   };
   const calls = [];
@@ -40,18 +42,31 @@ function homeAssistant() {
     if (path === '/core/api/states') return Response.json(Object.values(states));
     const one = /^\/core\/api\/states\/(.+)$/.exec(path);
     if (one) return states[decodeURIComponent(one[1])] ? Response.json(states[decodeURIComponent(one[1])]) : new Response('', { status: 404 });
-    if (path === '/core/api/services/input_button/press') return Response.json([]);
     return new Response('', { status: 404 });
   };
   return { fetcher, calls, states };
 }
 
 /** A hub on two throwaway ports. */
-async function hub({ ha = homeAssistant(), token = 'ha-token', clock } = {}) {
+async function hub({ ha = homeAssistant(), token = 'ha-token', clock = Date.now } = {}) {
   const data = temp();
   const lines = [];
-  const bridge = createBridge({ base: 'http://supervisor/core/api', token, fetcher: ha.fetcher, ...(clock ? { now: clock } : {}) });
-  const h = createHub({ data, web: WEB, version: '0.5.0', bridge, log: (l) => lines.push(l) });
+  const bridge = createBridge({ base: 'http://supervisor/core/api', token, fetcher: ha.fetcher, now: clock });
+  // Home Assistant's websocket, stood in for: the tests call `events.act` and `events.handle`.
+  const events = {};
+  const h = createHub({
+    data,
+    web: WEB,
+    version: '0.5.0',
+    bridge,
+    now: clock,
+    log: (l) => lines.push(l),
+    listen: ({ buttons, act }) => {
+      const e = createHaEvents({ url: 'ws://nowhere', token: undefined, buttons, act });
+      Object.assign(events, { act, handle: e.handle });
+      return e;
+    },
+  });
   const listen = (handler) =>
     new Promise((resolve) => {
       const s = createServer(handler).listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${s.address().port}`));
@@ -78,7 +93,7 @@ async function hub({ ha = homeAssistant(), token = 'ha-token', clock } = {}) {
     }
     return { status: r.status, json, headers: r.headers };
   };
-  return { tv: call(feed), admin: call(planner), data, lines, ha };
+  return { tv: call(feed), admin: call(planner), data, lines, ha, events };
 }
 
 /** Pair a TV all the way; returns its key and device id. */
@@ -95,13 +110,13 @@ async function pair(h, device = 'Samsung TV') {
 test('health says what this is', async () => {
   const h = await hub();
   const r = await h.tv('/health');
-  assert.deepEqual(r.json, { hub: 'slowfire', ok: true, version: '0.5.0', api: 1, name: 'Home' });
+  assert.deepEqual(r.json, { hub: 'slowfire', ok: true, version: '0.5.0', api: 2, name: 'Home' });
   assert.equal(r.headers.get('access-control-allow-origin'), '*');
 });
 
 test('the preflight lets a TV send its key', async () => {
   const h = await hub();
-  for (const path of ['/ha/state/fuel', '/pair', '/plan.json']) {
+  for (const path of ['/ha/state/weather', '/fire', '/fire/log', '/pair', '/plan.json']) {
     const r = await h.tv(path, { method: 'OPTIONS', headers: { Origin: 'file://', 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'authorization' } });
     assert.equal(r.status, 204);
     assert.equal(r.headers.get('access-control-allow-origin'), '*');
@@ -200,12 +215,12 @@ test('a removed TV: its key gets 401 everywhere, at once', async () => {
   const { key, id } = await pair(h);
   assert.equal((await h.tv('/story-files.json', { key })).status, 200);
   assert.equal((await h.admin(`/api/tvs/${id}`, { method: 'DELETE' })).status, 200);
-  for (const path of ['/plan.json', '/story-files.json', '/stories.json', '/ha/state/fuel']) {
+  for (const path of ['/plan.json', '/story-files.json', '/stories.json', '/ha/state/weather', '/fire']) {
     const r = await h.tv(path, { key });
     assert.equal(r.status, 401, path);
     assert.equal(r.headers.get('www-authenticate'), 'Bearer');
   }
-  assert.equal((await h.tv('/ha/press/log', { method: 'POST', key })).status, 401);
+  assert.equal((await h.tv('/fire/log', { method: 'POST', key })).status, 401);
   assert.equal((await h.tv('/plan.json', { key: 'made-up' })).status, 401, 'a made-up key too');
   assert.equal((await h.tv('/plan.json')).status, 200, 'no key: open while "Only paired TVs" is off');
 });
@@ -220,45 +235,40 @@ test('"Only paired TVs": the calendar needs a key', async () => {
   assert.equal((await h.tv('/health')).status, 200, 'health stays open');
 });
 
-test('the bridge: a picked role is read and pressed; nothing else is reachable', async () => {
+test('the bridge: a picked role is read; nothing else is reachable', async () => {
   let t = 1_000_000;
   const h = await hub({ clock: () => t });
   const { key } = await pair(h);
-  assert.equal((await h.tv('/ha/state/fuel')).status, 401, 'no key, no Home Assistant');
-  assert.equal((await h.tv('/ha/state/fuel', { key })).status, 404, 'not picked yet');
-  assert.equal((await h.tv('/ha/press/log', { method: 'POST', key })).status, 404, 'not picked yet');
+  assert.equal((await h.tv('/ha/state/weather')).status, 401, 'no key, no Home Assistant');
+  assert.equal((await h.tv('/ha/state/weather', { key })).status, 404, 'not picked: the TV uses its own');
 
-  // The planner: a wrong kind of entity is refused, the right one taken.
-  const bad = await h.admin('/api/bridge', { method: 'PUT', body: { roles: { fuel: 'light.kitchen' } } });
-  assert.equal(bad.status, 400);
-  const picked = await h.admin('/api/bridge', { method: 'PUT', body: { roles: { fuel: 'input_number.campfire_fuel', log: 'input_button.campfire_log', sun: 'sun.sun' } } });
+  // The planner: a wrong kind of entity is refused, the right one taken; gone roles are refused.
+  assert.equal((await h.admin('/api/bridge', { method: 'PUT', body: { roles: { frost: 'light.kitchen' } } })).status, 400);
+  assert.equal((await h.admin('/api/bridge', { method: 'PUT', body: { roles: { fuel: 'input_number.campfire_fuel' } } })).status, 400);
+  const picked = await h.admin('/api/bridge', { method: 'PUT', body: { roles: { weather: 'weather.forecast_home', frost: 'input_boolean.campfire_frost' } } });
   assert.equal(picked.status, 200);
-  assert.deepEqual((await h.admin('/api/ha/entities?role=fuel')).json, [{ entity: 'input_number.campfire_fuel', name: 'Campfire fuel', state: '42.0' }]);
+  assert.deepEqual((await h.admin('/api/ha/entities?role=frost')).json, [{ entity: 'input_boolean.campfire_frost', name: 'Campfire frost', state: 'on' }]);
 
-  const fuel = await h.tv('/ha/state/fuel', { key });
-  assert.deepEqual(fuel.json, { state: '42.0', attributes: { min: 0, max: 100, friendly_name: 'Campfire fuel' }, last_changed: '2026-12-05T09:00:00Z' });
-  const reads = h.ha.calls.filter((c) => c.url.endsWith('/states/input_number.campfire_fuel')).length;
-  await h.tv('/ha/state/fuel', { key });
-  assert.equal(h.ha.calls.filter((c) => c.url.endsWith('/states/input_number.campfire_fuel')).length, reads, 'cached for a second');
-  assert.ok(h.ha.calls.every((c) => c.auth === 'Bearer ha-token'));
+  const weather = await h.tv('/ha/state/weather', { key });
+  assert.deepEqual(weather.json, { state: 'snowy', attributes: { temperature: -3, friendly_name: 'Forecast Home' }, last_changed: '2026-12-05T08:00:00Z' });
+  const reads = () => h.ha.calls.filter((c) => c.url.endsWith('/states/weather.forecast_home')).length;
+  const before = reads();
+  t += 9_000;
+  await h.tv('/ha/state/weather', { key });
+  assert.equal(reads(), before, 'cached for up to ten seconds');
+  t += 2_000;
+  await h.tv('/ha/state/weather', { key });
+  assert.equal(reads(), before + 1);
+  assert.ok(h.ha.calls.every((c) => c.auth === 'Bearer ha-token' && c.method === 'GET'), 'the token goes only to Home Assistant; it only reads');
 
-  assert.equal((await h.tv('/ha/press/sun', { method: 'POST', key })).status, 404, 'only buttons are pressed');
   assert.equal((await h.tv('/ha/state/light', { key })).status, 404, 'no such role');
-  assert.equal((await h.tv('/ha/state/fuel', { method: 'POST', key })).status, 405);
-
-  // Pressing: once a second at most.
-  assert.equal((await h.tv('/ha/press/log', { method: 'POST', key })).status, 204);
-  assert.equal((await h.tv('/ha/press/log', { method: 'POST', key })).status, 429);
-  t += 1_000;
-  assert.equal((await h.tv('/ha/press/log', { method: 'POST', key })).status, 204);
-  const presses = h.ha.calls.filter((c) => c.method === 'POST');
-  assert.equal(presses.length, 2);
-  assert.deepEqual(JSON.parse(presses[0].body), { entity_id: 'input_button.campfire_log' });
+  assert.equal((await h.tv('/ha/state/weather', { method: 'POST', key })).status, 405);
+  assert.equal((await h.tv('/ha/press/log', { method: 'POST', key })).status, 404, 'no pressing any more');
   assert.ok(!h.lines.some((l) => l.includes('ha-token')), 'the token is never logged');
 
   // Home Assistant gone: 502.
-  h.ha.states['sun.sun'] = undefined;
-  assert.equal((await h.tv('/ha/state/sun', { key })).status, 502);
+  h.ha.states['input_boolean.campfire_frost'] = undefined;
+  assert.equal((await h.tv('/ha/state/frost', { key })).status, 502);
 });
 
 test('the planner only takes JSON for changes (a page elsewhere cannot post a form to it)', async () => {

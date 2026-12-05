@@ -1,0 +1,106 @@
+// The shared fire: one for every paired TV (the "hub pairing" contract, version 2).
+//
+// The same rules as the app's own fire (Slowfire's src/fuel.ts; keep the numbers alike):
+// - fuel from 1 (full) to 0 (embers), burning down evenly, full to embers in an hour and a half,
+//   by the clock, also while nobody watches;
+// - a log adds 0.17 (never above 1); none within 3 seconds of the last one thrown ("too-soon");
+//   above 0.85 the fire is full: the log is taken but adds nothing ("full"), and the 3 seconds
+//   do not start again;
+// - water puts the fire out (fuel 0); a surprise leaves the fuel alone.
+//
+// Kept in the data folder as fire.json ({ fuel, at, lastLog, seq }), written after every change
+// and at most once a minute otherwise. What happened (logs, surprises, water, shows) is kept in
+// memory for ten minutes, the last twenty, so the TVs can each play it.
+import { randomInt } from 'node:crypto';
+import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+
+export const BURN_SECONDS = 90 * 60;
+export const LOG = 0.17;
+export const FULL = 0.85;
+export const WAIT_SECONDS = 3;
+const KEEP_MS = 600_000;
+const KEEP_COUNT = 20;
+const SAVE_MS = 60_000;
+
+export const KINDS = ['log', 'surprise', 'water', 'show'];
+/** A show's name: the first word, a–z, at most 20 letters; null if there is none. */
+export const showName = (name) => /[a-z]+/.exec(String(name ?? '').toLowerCase())?.[0].slice(0, 20) ?? null;
+
+export function createFire({ file, now = Date.now, seed = () => randomInt(0, 2 ** 32) }) {
+  let fire = { fuel: 1, at: now(), lastLog: null, seq: 0 };
+  try {
+    const saved = JSON.parse(readFileSync(file, 'utf8'));
+    if (Number.isFinite(saved.fuel) && Number.isFinite(saved.at)) {
+      fire = {
+        fuel: Math.min(1, Math.max(0, saved.fuel)),
+        at: saved.at,
+        lastLog: Number.isFinite(saved.lastLog) ? saved.lastLog : null,
+        seq: Number.isSafeInteger(saved.seq) && saved.seq >= 0 ? saved.seq : 0,
+      };
+    }
+  } catch {
+    // The very first start: a full fire.
+  }
+  let savedAt = 0;
+  const save = () => {
+    writeFileSync(file + '.new', JSON.stringify(fire) + '\n');
+    renameSync(file + '.new', file);
+    savedAt = now();
+  };
+  let happened = [];
+
+  /** Bring the fire up to now: it has burnt down. A clock set back counts as no time passed. */
+  function advance() {
+    const t = now();
+    fire.fuel = Math.max(0, fire.fuel - Math.max(0, t - fire.at) / 1000 / BURN_SECONDS);
+    fire.at = t;
+    if (fire.lastLog !== null && fire.lastLog > t) fire.lastLog = t;
+    happened = happened.filter((h) => t - h.at < KEEP_MS).slice(-KEEP_COUNT);
+    if (t - savedAt >= SAVE_MS) save();
+    return t;
+  }
+
+  return {
+    /**
+     * Something happens to the fire. kind: log, surprise, water or show (with a name); from: tv,
+     * button or automation. Returns the happening, or null for a show without a name.
+     */
+    act(kind, { from = 'tv', name } = {}) {
+      if (!KINDS.includes(kind)) return null;
+      const t = advance();
+      const h = { seq: 0, kind, at: t, from };
+      if (kind === 'log') {
+        if (fire.lastLog !== null && (t - fire.lastLog) / 1000 < WAIT_SECONDS) h.result = 'too-soon';
+        else if (fire.fuel > FULL) h.result = 'full';
+        else {
+          fire.fuel = Math.min(1, fire.fuel + LOG);
+          fire.lastLog = t;
+          h.result = 'thrown';
+        }
+      }
+      if (kind === 'water') fire.fuel = 0;
+      if (kind === 'surprise') h.seed = seed();
+      if (kind === 'show') {
+        h.name = showName(name);
+        if (!h.name) return null;
+      }
+      h.seq = ++fire.seq;
+      happened.push(h);
+      happened = happened.slice(-KEEP_COUNT);
+      save();
+      return h;
+    },
+
+    /** The fire now, and (with `since`) what happened after that seq. */
+    view(since) {
+      advance();
+      const after = Number(since);
+      return {
+        fuel: fire.fuel,
+        at: fire.at,
+        seq: fire.seq,
+        happened: since === undefined || since === null || since === '' || !Number.isFinite(after) ? [] : happened.filter((h) => h.seq > after),
+      };
+    },
+  };
+}

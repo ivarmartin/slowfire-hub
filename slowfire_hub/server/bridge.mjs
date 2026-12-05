@@ -1,46 +1,37 @@
-// The hub's bridge to Home Assistant, for paired TVs (the "hub pairing" contract, version 1).
+// Reading Home Assistant for paired TVs (the "hub pairing" contract, version 2).
 //
-// A TV never holds a Home Assistant token. It asks the hub, with its own key, for the state of a
-// *role* (the fuel, the weather…) or to press a role's button. The admin picks, in the planner,
-// which entity plays each role; the hub only ever reads or presses those. It reaches Home
-// Assistant through the Supervisor (http://supervisor/core/api) with the token Home Assistant
-// gives the add-on (SUPERVISOR_TOKEN). The token is never logged and never sent to a TV.
+// A TV never holds a Home Assistant token. It may ask the hub, with its own key, for the state of
+// a *role* (the weather, snow on the ground, frost) when the admin has picked an entity for it in
+// the planner; without one the TV uses its own estimates. The hub only ever reads those entities
+// (and listens to the buttons picked for the fire: ha-events.mjs). It reaches Home Assistant
+// through the Supervisor (http://supervisor/core/api) with the token Home Assistant gives the
+// add-on (SUPERVISOR_TOKEN), which is never logged and never sent to a TV. It calls no services.
 
-/** Each role, and the kind of entity (domain) that can play it. Buttons can be pressed. */
+/** Each role, and the kind of entity (domain) that can play it. All optional. */
 export const ROLES = {
-  sun: 'sun',
   weather: 'weather',
-  fuel: 'input_number',
   snow: 'input_boolean',
   frost: 'input_boolean',
-  show: 'input_text',
-  log: 'input_button',
-  event: 'input_button',
-  water: 'input_button',
 };
-export const BUTTONS = ['log', 'event', 'water'];
 export const isEntity = (id) => typeof id === 'string' && id.length <= 255 && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(id);
 /** Can this entity play this role? */
 export const fits = (role, entity) => Object.hasOwn(ROLES, role) && isEntity(entity) && entity.startsWith(ROLES[role] + '.');
 
 const TIMEOUT = 5000;
-const CACHE = 1000; // ms a state is reused (the TV asks for the fuel once a second)
-const PRESS_GAP = 1000; // ms between presses of one button
+const CACHE = 10_000; // ms a state is reused (a TV asks about once a minute)
 
 /** Home Assistant did not answer as hoped (the TV gets 502). */
 export class Unreachable extends Error {}
 
 export function createBridge({ base, token, fetcher = fetch, now = Date.now }) {
   const cache = new Map(); // entity -> { at, answer: Promise }
-  const pressed = new Map(); // entity -> when
 
-  async function call(path, options = {}) {
+  async function call(path) {
     if (!token) throw new Unreachable('the add-on has no Home Assistant access');
     let response;
     try {
       response = await fetcher(base + path, {
-        ...options,
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        headers: { Authorization: `Bearer ${token}` },
         redirect: 'error',
         signal: AbortSignal.timeout(TIMEOUT),
       });
@@ -71,22 +62,17 @@ export function createBridge({ base, token, fetcher = fetch, now = Date.now }) {
       return answer;
     },
 
-    /** Press a button. false: pressed less than a second ago (the TV gets 429). */
-    async press(entity) {
-      const t = now();
-      if (t - (pressed.get(entity) ?? -Infinity) < PRESS_GAP) return false;
-      pressed.set(entity, t);
-      const r = await call('/services/input_button/press', { method: 'POST', body: JSON.stringify({ entity_id: entity }) });
-      await r.body?.cancel().catch(() => {});
-      return true;
-    },
-
-    /** For the planner's pickers: the entities of one domain, with their names. */
-    async entities(domain) {
+    /** For the planner's pickers: the entities of some domains, with names (and an event's types). */
+    async entities(domains) {
       const all = await (await call('/states')).json();
       return (Array.isArray(all) ? all : [])
-        .filter((s) => typeof s?.entity_id === 'string' && s.entity_id.startsWith(domain + '.'))
-        .map((s) => ({ entity: s.entity_id, name: s.attributes?.friendly_name ?? s.entity_id, state: s.state }))
+        .filter((s) => typeof s?.entity_id === 'string' && domains.includes(s.entity_id.split('.')[0]))
+        .map((s) => ({
+          entity: s.entity_id,
+          name: s.attributes?.friendly_name ?? s.entity_id,
+          state: s.state,
+          ...(Array.isArray(s.attributes?.event_types) ? { eventTypes: s.attributes.event_types.filter((t) => typeof t === 'string') } : {}),
+        }))
         .sort((a, b) => a.entity.localeCompare(b.entity));
     },
   };
