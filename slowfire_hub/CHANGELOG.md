@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.5
+
+- The get well gift at night: a storm lantern on a pole lights the tent (needs Slowfire 0.39.2 on the
+  TV; an older TV shows nothing for this gift until it is updated).
+
 ## 0.5.4
 
 - The get well gift is complete (needs Slowfire 0.37.0 on the TV): a doctor and a nurse take
