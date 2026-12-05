@@ -9,14 +9,19 @@
   <body>
     <header class="top">
       <h1>Slowfire planner</h1>
+      <nav class="views" aria-label="Views">
+        <button type="button" id="to-calendar" class="on">Calendar</button>
+        <button type="button" id="to-fire">TVs &amp; the fire<span class="badge" id="waiting-badge" hidden></span></button>
+      </nav>
       <p class="saved" id="saved" aria-live="polite"></p>
-      <label class="add">
+      <label class="add" id="add-label">
         <span>Add a story</span>
         <select id="add-story"></select>
         <button id="add" type="button">Add</button>
       </label>
     </header>
 
+    <div id="calendar-view">
     <section class="timeline" aria-label="Timeline">
       <nav class="months chips" id="months" aria-label="Go to a month"></nav>
       <div class="scroller" id="scroller">
@@ -73,6 +78,61 @@
         </div>
       </section>
     </main>
+    </div>
+
+    <!-- TVs & the fire: pairing, Home Assistant's entities, and the shared fire (tvs.js) -->
+    <main class="settings" id="fire-view" hidden>
+      <div class="col">
+        <section class="card" aria-labelledby="tvs-title">
+          <h2 id="tvs-title">TVs</h2>
+          <h3>Pair a TV</h3>
+          <p class="note">On the TV, open Slowfire's settings and choose <b>Pair with the hub</b>. Type the code the TV shows:</p>
+          <form class="pair" id="pair-form">
+            <input class="code" id="pair-code" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="····" aria-label="The code on the TV" />
+            <button type="submit">Pair</button>
+            <span class="message" id="pair-message" aria-live="polite"></span>
+          </form>
+          <ul class="list waiting" id="waiting"></ul>
+          <h3>Paired</h3>
+          <ul class="list" id="paired"></ul>
+          <p class="note" id="none-paired">No TV is paired yet.</p>
+          <h3>The calendar</h3>
+          <label class="switch">
+            <input type="checkbox" id="paired-only" />
+            <span><b>Only paired TVs</b> may read the calendar and the stories<span class="note">Off: anything on the home network can read them, as before.</span></span>
+          </label>
+          <p class="suggest" id="paired-suggest" hidden>A TV is paired now. Switch this on once every TV at home is paired.</p>
+          <h3>This hub</h3>
+          <label class="pair"><span>Name</span><input type="text" id="hub-name" maxlength="30" /><span class="note">shown on a TV that finds more than one hub</span></label>
+        </section>
+
+        <section class="card" aria-labelledby="ha-title">
+          <h2 id="ha-title">Home Assistant <span class="state" id="ha-state"></span></h2>
+          <p class="note">Optional. Without these the TVs use their own weather and estimates. Paired TVs read only what is picked here.</p>
+          <div class="roles" id="roles"></div>
+        </section>
+      </div>
+
+      <section class="card" aria-labelledby="fire-title">
+        <h2 id="fire-title">The fire</h2>
+        <p class="note">One fire for every paired TV. It burns down in an hour and a half; a log adds a sixth.</p>
+        <div class="fuel"><span class="big" id="fuel-text">…</span><div class="fuelbar"><span id="fuel-bar"></span></div></div>
+        <p class="recent" id="recent"></p>
+        <h3>Buttons</h3>
+        <p class="note">Buttons in Home Assistant that feed the fire: a helper button, a Zigbee remote, a door sensor…</p>
+        <div id="buttons"></div>
+        <div class="pair add-button">
+          <select id="add-button-entity" aria-label="A button to add"></select>
+          <button type="button" id="add-button">Add</button>
+        </div>
+        <h3>From an automation</h3>
+        <p class="note">Any automation can make something happen at the fire: action <b>Fire event</b>, event type <code>slowfire_show</code>, with a name: <code>log</code>, <code>surprise</code>, <code>water</code>, or a show such as <code>plane</code>.</p>
+        <pre>action: event
+event: slowfire_show
+event_data:
+  name: plane</pre>
+      </section>
+    </main>
 
     <dialog id="ask">
       <form method="dialog">
@@ -85,5 +145,6 @@
       </form>
     </dialog>
     <script type="module" src="planner/planner.js"></script>
+    <script type="module" src="planner/tvs.js"></script>
   </body>
 </html>

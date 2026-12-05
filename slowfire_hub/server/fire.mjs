@@ -63,12 +63,13 @@ export function createFire({ file, now = Date.now, seed = () => randomInt(0, 2 *
   return {
     /**
      * Something happens to the fire. kind: log, surprise, water or show (with a name); from: tv,
-     * button or automation. Returns the happening, or null for a show without a name.
+     * button or automation; source: which TV or entity (for the planner only). Returns the
+     * happening, or null for a show without a name.
      */
-    act(kind, { from = 'tv', name } = {}) {
+    act(kind, { from = 'tv', name, source } = {}) {
       if (!KINDS.includes(kind)) return null;
       const t = advance();
-      const h = { seq: 0, kind, at: t, from };
+      const h = { seq: 0, kind, at: t, from, ...(source ? { source: String(source).slice(0, 80) } : {}) };
       if (kind === 'log') {
         if (fire.lastLog !== null && (t - fire.lastLog) / 1000 < WAIT_SECONDS) h.result = 'too-soon';
         else if (fire.fuel > FULL) h.result = 'full';
@@ -91,15 +92,19 @@ export function createFire({ file, now = Date.now, seed = () => randomInt(0, 2 *
       return h;
     },
 
-    /** The fire now, and (with `since`) what happened after that seq. */
-    view(since) {
+    /**
+     * The fire now, and (with `since`) what happened after that seq. For TVs, without the
+     * happenings' sources (`withSources` is the planner's).
+     */
+    view(since, withSources = false) {
       advance();
       const after = Number(since);
+      const list = since === undefined || since === null || since === '' || !Number.isFinite(after) ? [] : happened.filter((h) => h.seq > after);
       return {
         fuel: fire.fuel,
         at: fire.at,
         seq: fire.seq,
-        happened: since === undefined || since === null || since === '' || !Number.isFinite(after) ? [] : happened.filter((h) => h.seq > after),
+        happened: withSources ? list : list.map(({ source, ...h }) => h),
       };
     },
   };

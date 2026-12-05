@@ -160,7 +160,7 @@ export function createHub({
   const events = listen({
     buttons: () => settings.buttons,
     act: (kind, from, { entity, name } = {}) => {
-      const h = fire.act(kind, { from, name });
+      const h = fire.act(kind, { from, name, source: entity });
       if (h) log(`the fire: ${kind}${h.result ? ` (${h.result})` : ''}${h.name ? ` "${h.name}"` : ''}, from ${entity ?? from}`);
     },
   });
@@ -299,7 +299,7 @@ export function createHub({
       saveSettings();
       return json(response, 200, bridgeView());
     }
-    if (path === '/api/fire' && method === 'GET') return json(response, 200, fire.view(url.searchParams.get('since') ?? 0));
+    if (path === '/api/fire' && method === 'GET') return json(response, 200, fire.view(url.searchParams.get('since') ?? 0, true));
     if (path === '/api/ha/entities' && method === 'GET') {
       // For a role's picker (?role=weather), or for the fire's buttons (?buttons).
       const role = url.searchParams.get('role');
@@ -425,7 +425,7 @@ export function createHub({
       if (!KINDS.includes(kind)) return json(response, 404, { problem: `The fire knows no "${kind}".` }, OPEN);
       if (!postAllowed(device.id)) return json(response, 429, { problem: 'Too many at once.' }, OPEN);
       const sent = kind === 'show' ? await body(request, 1000) : undefined;
-      const h = fire.act(kind, { from: 'tv', name: sent?.name });
+      const h = fire.act(kind, { from: 'tv', name: sent?.name, source: device.name });
       if (!h) return json(response, 400, { problem: 'A show needs a name (a word, a to z).' }, OPEN);
       const { seq, result, seed, name } = h;
       return json(response, 200, { seq, kind, ...(result ? { result } : {}), ...(seed !== undefined ? { seed } : {}), ...(name ? { name } : {}) }, OPEN);

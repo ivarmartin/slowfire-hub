@@ -276,7 +276,10 @@ test('buttons picked in the planner, and slowfire_show, act on the fire', async 
   ]);
   const buttons = (await h.admin('/api/bridge')).json.buttons;
   assert.ok(buttons.every((b) => b.lastPressed), 'the planner sees when each was last pressed');
-  assert.equal((await h.admin('/api/fire')).json.happened.length, 4, 'the planner sees the fire too');
+  const planned = (await h.admin('/api/fire')).json.happened;
+  assert.equal(planned.length, 4, 'the planner sees the fire too');
+  assert.equal(planned[0].source, 'event.white_button_action', '…and where each came from');
+  assert.ok(!JSON.stringify((await h.tv('/fire?since=0', { key: h.key })).json).includes('source'), 'TVs are not told');
 });
 
 test('the websocket: signs in with the token, listens to the two events, and comes back after a drop', async () => {
