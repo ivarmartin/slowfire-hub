@@ -310,6 +310,9 @@ test('the websocket: signs in with the token, listens to the two events, and com
   s.say({ type: 'auth_ok' });
   assert.equal(e.status(), 'connected');
   assert.deepEqual(s.sent.slice(1).map((m) => m.event_type), ['state_changed', 'slowfire_show']);
+  s.say({ id: 2, type: 'result', success: false, error: { code: 'unauthorized' } });
+  s.say({ id: 2, type: 'result', success: false, error: { code: 'unauthorized' } });
+  assert.equal(lines.filter((l) => l.includes('slowfire_show')).length, 1, 'a refusal is said once');
   s.close();
   assert.equal(e.status(), 'down');
   await new Promise((r) => setTimeout(r, 2100)); // random() 0: after 2 s

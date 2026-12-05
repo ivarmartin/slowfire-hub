@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0
+
+- **Pairing:** a TV pairs with the hub once (type the code it shows into the planner) and gets its own key. It then needs no Home Assistant token. Paired TVs can be renamed and removed; a removed TV's key stops working at once.
+- **The fire lives in the hub:** one fire for every paired TV, with the same rules as before. Buttons picked in the planner (a helper button, a Zigbee remote with a choice per kind of press, a sensor) and the `slowfire_show` event from any automation feed it. No helpers or automations are needed in Home Assistant any more (keep the old ones until every TV has paired: see the documentation).
+- **Home Assistant access:** the add-on now asks for it. It only listens and reads (the weather, snow and frost, if you pick them); it never changes anything.
+- **Only paired TVs:** a switch to keep the calendar to paired TVs. Off by default, so today's TV keeps working.
+- The hub has a name (shown on a TV that finds more than one).
+
 ## 0.4.0
 
 - The preview is back. The hub fetches the Slowfire app for it from builds.slowfire.tv: the version the TV reports, or the newest when no TV has asked yet or the TV's version is not published. Every build is signed; the hub checks the signature and every file before it uses one, and keeps the newest two in its data. Offline, it keeps using what it has.

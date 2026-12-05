@@ -49,6 +49,7 @@ export function createHaEvents({ url, token, buttons, act, log = () => {}, Socke
   let stopped = false;
   let warned = false;
   const pressed = new Map(); // entity -> when it was last pressed (for the planner)
+  const refused = new Set(); // subscriptions Home Assistant refused (said once in the log)
 
   function handle(message) {
     if (Array.isArray(message)) return message.forEach(handle);
@@ -66,7 +67,13 @@ export function createHaEvents({ url, token, buttons, act, log = () => {}, Socke
       return;
     }
     if (message?.type === 'result' && message.success === false) {
-      return log(`Home Assistant refused to tell the hub about ${message.id === 2 ? 'slowfire_show' : 'button presses'} (${message.error?.code ?? 'no reason'})`);
+      // (slowfire_show is a custom event: Home Assistant may let only admin users listen to it.
+      // Buttons keep working without it.)
+      if (refused.has(message.id)) return;
+      refused.add(message.id);
+      return log(
+        `Home Assistant refused to tell the hub about ${message.id === 2 ? 'the slowfire_show event (automations cannot reach the fire; buttons still can)' : 'button presses'} (${message.error?.code ?? 'no reason given'})`,
+      );
     }
     if (message?.type !== 'event') return;
     const event = message.event;

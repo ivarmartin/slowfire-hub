@@ -17,6 +17,10 @@ planned:
   and any of windy, snow on the ground and frost. The app for the preview is not in this
   repository: the hub fetches it from `builds.slowfire.tv` and checks its signature (below).
 - **The calendar feed** the TV reads once a minute (`http://<home assistant>:8765/plan.json`).
+- **Pairing:** a TV pairs once (a code shown on the TV, typed in the planner) and then needs no
+  Home Assistant token.
+- **The fire:** one fire for every paired TV, kept by the hub, fed from the TVs' remotes, from
+  buttons picked in Home Assistant (a Zigbee remote, say) and from any automation.
 
 Nothing personal is in this repository. Your calendar (the names and dates) lives only in the
 add-on's data on your own machine, and is included in Home Assistant's backups.
@@ -31,9 +35,11 @@ add-on's data on your own machine, and is included in Home Assistant's backups.
 The add-on is built on your machine from the official Node.js image (`node:22-alpine`) the
 first time; that takes a minute or two.
 
-The Slowfire app must be built with this Home Assistant's address (it finds the hub on the same
-machine, port 8765). The TV keeps the last calendar it read, so a story carries on if the hub is
-restarted.
+Then pair each TV: in Slowfire's settings on the TV, **Pair with the hub**, and type the code
+it shows in the planner (**TVs & the fire**). The TV finds the hub on the home network (port
+8765). It keeps the last calendar it read, so a story carries on if the hub is restarted. (Older
+Slowfire versions, before pairing, read the calendar without a key: that keeps working until
+"Only paired TVs" is switched on.)
 
 ## How it is made
 
@@ -42,12 +48,19 @@ One small Node program with no packages (`slowfire_hub/server/server.mjs`), on t
 | Port | What                                                        | Who reaches it                                    |
 | ---- | ----------------------------------------------------------- | ------------------------------------------------- |
 | 8099 | the planner, and saving the calendar                        | only through Home Assistant (admins, signed in)   |
-| 8765 | the calendar feed (`/plan.json`, `/stories.json`), read-only | anything on the home network; it holds no secrets |
+| 8765 | the feed for TVs: `/health`, pairing, and for paired TVs the calendar, the stories, the fire (`/fire`) and the picked Home Assistant entities | anything on the home network; without a TV's key only `/health`, pairing and (until "Only paired TVs" is on) the calendar |
 
 - `slowfire_hub/web/planner/`: the planner page (plain browser code). `plan.mjs` holds the day
   arithmetic and the checks every saved calendar must pass; the server uses the same file.
 - `web/stories.json` and `web/story-files.json`: the catalogue of stories and the story files,
   copied in from the Slowfire repository by its `corepack pnpm hub`. Don't edit them here.
+- `slowfire_hub/server/hub.mjs`: both ports' requests. `pairing.mjs`: pairing TVs (keys kept
+  only as sha256, compared in constant time). `fire.mjs`: the shared fire (the same rules as
+  Slowfire's `src/fuel.ts`). `ha-events.mjs`: listening to Home Assistant's websocket for the
+  picked buttons and `slowfire_show`. `bridge.mjs`: reading the picked entities. All of Home
+  Assistant goes through the Supervisor with the add-on's token (`homeassistant_api`); the hub
+  calls no services. The full description of the feed is the pairing contract in Slowfire's
+  `docs/threads/contract-hub-pairing.md`.
 - `slowfire_hub/server/builds.mjs`: fetching the preview's app from `builds.slowfire.tv` (the
   version the TV reports, else the newest in `/app/web/latest.json`). Each build has a
   `manifest.json` listing every file with its size and sha256, and `manifest.sig`, an Ed25519
@@ -78,6 +91,10 @@ node --test                                   # the calendar's checks, and the c
 $env:HUB_DATA = "$PWD\data"; node slowfire_hub/server/server.mjs
 # planner: http://localhost:8099/   feed: http://localhost:8765/plan.json
 ```
+
+To try pairing and the fire without Home Assistant, `tools/mock-ha.mjs` stands in for it (its
+API and websocket, a few entities, and helpers to press a button or fire `slowfire_show`), and
+prints how to start the hub against it.
 
 To try the preview fetch without builds.slowfire.tv, `tools/mock-builds.mjs` serves a web build
 (Slowfire's `dist-web`) signed with a throwaway key, and prints how to start the hub against it

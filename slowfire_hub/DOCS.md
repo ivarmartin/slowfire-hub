@@ -23,11 +23,86 @@ What stands in the meadow is always exactly what the calendar says for the momen
 story that is under way changes the scene at once: things already built can go back to
 half-built, or days be skipped. The planner asks twice before it does that.
 
+## Pairing a TV
+
+A TV pairs with the hub once, and from then on needs nothing else: no Home Assistant token, no
+address typed in (it finds the hub on the home network).
+
+1. On the TV, open Slowfire's settings and choose **Pair with the hub**. It shows a 4-digit code.
+2. In the planner, open **TVs & the fire** and type that code. The TV is paired within a few
+   seconds.
+
+The planner lists TVs that are waiting, but never their codes: only someone who can see the TV
+can pair it. A request you did not expect can be denied. After five wrong codes in ten minutes
+the planner waits a while before it takes another. A paired TV can be renamed, and **Remove**
+stops it at once (it must pair again).
+
+**Only paired TVs:** until you switch this on, anything on the home network can still read the
+calendar and the stories, as before 0.5.0 (so a TV that has not paired yet keeps working). Switch
+it on once every TV at home is paired.
+
+**This hub's name** (Home, unless you change it) is shown on a TV that finds more than one hub.
+
+## The fire
+
+The hub keeps the fire: one fire for every paired TV, so it is the same on all of them and burns
+on while they are off. It burns down from full to embers in an hour and a half; a log adds about
+a sixth (at most one every three seconds, and none while the fire is full); water puts it out.
+
+What can feed it:
+
+- **The TV's remote** (as before).
+- **Buttons in Home Assistant**, picked under **The fire → Buttons**: a helper button
+  (`input_button`), a device's button (`button`), a remote that sends events such as a Zigbee
+  button (`event`; choose what each kind of press does, e.g. a single press a log, a double press
+  a surprise, a long press water), or a sensor that turns on (`binary_sensor`, e.g. a door). Each
+  shows when it was last pressed, so you can check it works.
+- **Any automation**: action **Fire event**, event type `slowfire_show`, with a `name`: `log`,
+  `surprise`, `water`, or a show such as `plane`:
+
+  ```yaml
+  action: event
+  event: slowfire_show
+  event_data:
+    name: plane
+  ```
+
+The fire needs no helpers and no automations in Home Assistant.
+
+## Home Assistant
+
+The add-on asks for access to Home Assistant's API (Home Assistant asks you to allow it when you
+install or update to 0.5.0). With it the hub:
+
+- **listens** for the buttons you picked and for the `slowfire_show` event (it hears every state
+  change, and ignores all but your buttons);
+- **reads**, for paired TVs, the entities you pick under **Home Assistant**: the weather, snow on
+  the ground and frost. All three are optional: without them the TVs use their own weather and
+  estimates.
+
+It never changes anything in Home Assistant and calls no services. Its token stays in the add-on:
+it is never written to the log and never sent to a TV. Nothing else in Home Assistant can be
+reached from a TV.
+
+If the add-on's **Log** says Home Assistant refused to tell the hub about `slowfire_show`,
+automations cannot reach the fire, but buttons still can.
+
 ## The feed
 
-The TV reads `http://<this machine>:8765/plan.json`. It is read-only and holds nothing but the
-calendar. If you do not want the port open, the add-on's Network settings can close it, but then
-the TV gets no calendar.
+TVs reach the hub on port 8765 on the home network: to find it (`/health`), to pair, and, once
+paired, for the calendar, the stories, the fire and the picked entities. Without "Only paired
+TVs" the calendar (`/plan.json`) and the stories can still be read by anything at home. If you do
+not want the port open, the add-on's Network settings can close it, but then no TV reaches the
+hub.
+
+## Moving from Home Assistant's own fire
+
+Before 0.5.0 the fire lived in Home Assistant: the helpers `input_number.campfire_fuel`,
+`input_button.campfire_log`, `input_button.campfire_event`, `input_button.campfire_water`,
+`input_text.campfire_show`, and the automations "Campfire - burn down", "throw a log", "water"
+and "white button". **Keep them until every TV has paired with the hub and works**: an older
+Slowfire still uses them. After that they can go. (Pick the white button under **The fire →
+Buttons** instead of its automation.)
 
 ## The preview's app
 
@@ -44,5 +119,12 @@ what happened.
 
 ## Your data
 
-The calendar is `plan.json` in the add-on's data, with the previous version beside it. Both are
-part of Home Assistant's backups. The preview's app is left out of backups: it is fetched again.
+All in the add-on's data, and in Home Assistant's backups:
+
+- `plan.json`, the calendar, with the previous version beside it;
+- `devices.json`, the paired TVs: their names and a fingerprint (sha256) of each TV's key. The
+  keys themselves are kept only by the TVs;
+- `bridge.json`, what you picked (entities, buttons), "Only paired TVs" and the hub's name;
+- `fire.json`, the fire.
+
+The preview's app is left out of backups: it is fetched again.
