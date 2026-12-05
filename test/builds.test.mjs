@@ -194,3 +194,28 @@ test('the updater: a failure keeps what is cached and waits before trying again'
   assert.equal(u.current().version, '0.23.0');
   u.stop();
 });
+
+test("the updater: the TV's version is not published and nothing is cached, so the newest meanwhile", async () => {
+  const dir = temp();
+  const builds = { '0.24.0': build('0.24.0') };
+  const s = server(builds, { latest: '0.24.0' });
+  const lines = [];
+  const u = createUpdater({ base: 'https://b.test', dir, publicKey, fetcher: s.fetcher, log: (l) => lines.push(l), random: () => 0 });
+  await u.start('0.24.1');
+  await u.idle();
+  assert.equal(u.current().version, '0.24.0');
+  assert.ok(lines.some((l) => /0\.24\.1 \(the TV's\) is not on b\.test; fetching the newest, 0\.24\.0, meanwhile/.test(l)));
+  assert.match(lines.at(-1), /Trying again in about 30 seconds; the preview keeps Slowfire 0\.24\.0/);
+  u.stop();
+});
+
+test('the updater: no fallback for anything but "not there", nor when a preview is cached', async () => {
+  const dir = temp();
+  const s = server({ '0.24.0': build('0.24.0') }, { latest: '0.24.0', tamper: { 'manifest.sig': 'junk' } });
+  const u = createUpdater({ base: 'https://b.test', dir, publicKey, fetcher: s.fetcher, log: () => {}, random: () => 0 });
+  await u.start('0.24.0'); // there, but the signature is bad: no preview, and no other build tried
+  await u.idle();
+  assert.equal(u.current(), null);
+  assert.ok(!s.asked.some((url) => url.endsWith('latest.json')));
+  u.stop();
+});

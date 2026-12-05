@@ -2,8 +2,8 @@
 
 ## 0.4.0
 
-- The preview is back. The hub fetches the Slowfire app for it from builds.slowfire.tv: the version the TV reports, or the newest when no TV has asked yet. Every build is signed; the hub checks the signature and every file before it uses one, and keeps the newest two in its data. Offline, it keeps using what it has.
-- The planner shows which Slowfire version the preview runs (below the picture).
+- The preview is back. The hub fetches the Slowfire app for it from builds.slowfire.tv: the version the TV reports, or the newest when no TV has asked yet or the TV's version is not published. Every build is signed; the hub checks the signature and every file before it uses one, and keeps the newest two in its data. Offline, it keeps using what it has.
+- The planner shows which Slowfire version the preview runs (below the picture), and the TV's when it differs.
 - Backups leave the fetched app out (it is fetched again).
 
 ## 0.3.0

@@ -32,7 +32,8 @@ the TV gets no calendar.
 ## The preview's app
 
 The preview is the Slowfire app itself, fetched from `builds.slowfire.tv`: the version your TV
-reports, or the newest if no TV has asked for the calendar yet. That is the only address the hub
+reports, or the newest if no TV has asked for the calendar yet (or the TV runs a version that
+is not there; the planner then says which version the TV runs). That is the only address the hub
 contacts, and it sends nothing about you or your calendar (only which version it wants).
 
 Every build there is signed. The hub checks the signature, and every file against the list the

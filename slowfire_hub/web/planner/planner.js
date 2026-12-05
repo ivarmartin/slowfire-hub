@@ -530,7 +530,9 @@ try {
   const app = await fetch('app/version.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
   $('preview-controls').hidden = !app;
   $('no-preview').hidden = !!app;
-  $('app-version').textContent = app?.app ? `Slowfire ${app.app}` : '';
+  // (When the TV runs a version that is not published, the preview shows the newest instead.)
+  const other = tv?.app && app?.app && tv.app !== app.app ? ` (the TV runs ${tv.app})` : '';
+  $('app-version').textContent = app?.app ? `Slowfire ${app.app}${other}` : '';
 } catch {
   say('The hub did not answer. Reload the page.', true);
 }

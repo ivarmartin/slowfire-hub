@@ -14,7 +14,8 @@
 // served. The newest two are kept.
 //
 // The version to fetch is the one the TV reports (it reaches the hub on the open feed port, so
-// it is checked strictly), else the newest. One fetch at a time; after a failure the next try
+// it is checked strictly), else the newest. If the TV's version is not published (a development
+// build) and nothing is cached, the newest is fetched meanwhile: a preview beats none. One fetch at a time; after a failure the next try
 // waits, longer each time and never the same length (nothing in Slowfire runs on a fixed beat).
 import { createHash, verify } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
@@ -103,7 +104,9 @@ async function get(fetcher, url, max) {
   const response = await fetcher(url, { redirect: 'error', signal: AbortSignal.timeout(TIMEOUT) });
   if (response.status !== 200) {
     await response.body?.cancel().catch(() => {});
-    fail(`${url} answered ${response.status}`);
+    const error = new Error(`${url} answered ${response.status}`);
+    error.status = response.status;
+    throw error;
   }
   const chunks = [];
   let size = 0;
@@ -258,6 +261,22 @@ export function createUpdater({ base = BASE, dir, publicKey, fetcher = fetch, lo
       // With no TV to follow, look for a newer build about once a day.
       if (asked === null && target === null) later((20 + 8 * random()) * 3_600_000);
     } catch (error) {
+      // The TV's version is not there, and there is no preview at all: fetch the newest meanwhile.
+      if (asked !== null && !current && error.status === 404) {
+        try {
+          const latest = await fetchLatest({ base, fetcher });
+          if ((await cachedVersions(dir)).includes(latest)) await use(latest);
+          else {
+            log(`Slowfire ${asked} (the TV's) is not on ${host}; fetching the newest, ${latest}, meanwhile`);
+            const manifest = await download({ base, version: latest, publicKey, dir, fetcher });
+            await use(latest);
+            log(`Slowfire ${latest} is ready (${manifest.files.size} files, ${(manifest.total / 1048576).toFixed(1)} MB)`);
+          }
+          await prune(dir, [latest]);
+        } catch (also) {
+          log(`the newest could not be fetched either (${also.message})`);
+        }
+      }
       failures++;
       const wait = Math.min(6 * 3_600_000, 60_000 * 2 ** (failures - 1)) * (0.5 + random());
       const keeping = current ? `the preview keeps Slowfire ${current.version}` : 'no preview until then';
