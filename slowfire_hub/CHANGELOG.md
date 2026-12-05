@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- The preview is back. The hub fetches the Slowfire app for it from builds.slowfire.tv: the version the TV reports, or the newest when no TV has asked yet. Every build is signed; the hub checks the signature and every file before it uses one, and keeps the newest two in its data. Offline, it keeps using what it has.
+- The planner shows which Slowfire version the preview runs (below the picture).
+- Backups leave the fetched app out (it is fetched again).
+
 ## 0.3.0
 
 - Renamed: Campfire Hub is now **Slowfire Hub** (add-on id `slowfire_hub`, repository ivarmartin/slowfire-hub). Home Assistant sees it as a new add-on: uninstall Campfire Hub first (both want port 8765), install Slowfire Hub, and book the stories again.

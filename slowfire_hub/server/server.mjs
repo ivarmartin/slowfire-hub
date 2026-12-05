@@ -9,14 +9,20 @@
 //   secrets. (Asking for the calendar, the TV says its app version and the stories it knows; the
 //   hub only keeps the latest of that, for the planner's warnings: GET api/tv on the planner.)
 //
+// The planner's preview is the Slowfire app itself, at app/. The hub fetches it from
+// builds.slowfire.tv (the version the TV reports, else the newest) and checks its signature and
+// every file before serving it: see builds.mjs. That is the only thing the hub fetches.
+//
 // The calendar is one file, plan.json, in the data folder (HUB_DATA; /data in the add-on, which
 // Home Assistant keeps between updates and includes in its backups). Every save first keeps the
 // previous version as plan.previous.json.
+import { createPublicKey } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { clean } from '../web/planner/plan.mjs'; // (shared with the planner page)
+import { BASE, createUpdater } from './builds.mjs';
 
 const WEB = fileURLToPath(new URL('../web', import.meta.url));
 const DATA = process.env.HUB_DATA ?? fileURLToPath(new URL('../../data', import.meta.url));
@@ -38,6 +44,18 @@ try {
 }
 
 mkdirSync(DATA, { recursive: true });
+
+// The preview's app. (HUB_BUILDS and HUB_BUILDS_KEY point it at a local test server and its key.)
+let updater = null;
+try {
+  const publicKey = createPublicKey(
+    readFileSync(process.env.HUB_BUILDS_KEY ?? fileURLToPath(new URL('builds.pub', import.meta.url))),
+  );
+  updater = createUpdater({ base: process.env.HUB_BUILDS ?? BASE, dir: join(DATA, 'app'), publicKey });
+  updater.start(seen?.app); // in the background: the planner and the feed start at once
+} catch (error) {
+  console.log(`The preview is off: the key for checking builds could not be read (${error.message}).`);
+}
 /** The calendar as saved; an empty one if there is none yet or the file is damaged. */
 function readPlan() {
   try {
@@ -72,10 +90,34 @@ const send = (response, status, body, type = 'text/plain; charset=utf-8', more =
 const json = (response, status, value, more) =>
   send(response, status, JSON.stringify(value), TYPES['.json'], more);
 
-/** A file under web/, never outside it. */
-function file(response, path) {
-  const wanted = normalize(join(WEB, decodeURIComponent(path)));
-  if (wanted !== WEB && !wanted.startsWith(WEB + sep)) return send(response, 403, 'No.');
+/**
+ * The preview's app: the fetched build, only the files its manifest lists. With none fetched,
+ * web/app/ (a local build, for working on the hub; never in the repository).
+ */
+function appFile(response, path) {
+  const app = updater?.current();
+  if (!app) return file(response, `app/${path}`);
+  if (path === 'version.json') return json(response, 200, { app: app.version });
+  let name;
+  try {
+    name = decodeURIComponent(path);
+  } catch {
+    return send(response, 400, 'No.');
+  }
+  if (path === '' || path === 'index.html') name = app.manifest.entry;
+  if (!app.manifest.files.has(name)) return send(response, 404, 'Not found.');
+  file(response, name, app.dir);
+}
+
+/** A file under web/ (or another folder), never outside it. */
+function file(response, path, root = WEB) {
+  let wanted;
+  try {
+    wanted = normalize(join(root, decodeURIComponent(path)));
+  } catch {
+    return send(response, 400, 'No.');
+  }
+  if (wanted !== root && !wanted.startsWith(root + sep)) return send(response, 403, 'No.');
   try {
     send(response, 200, readFileSync(wanted), TYPES[extname(wanted)] ?? 'application/octet-stream');
   } catch {
@@ -113,7 +155,8 @@ const planner = createServer((request, response) => {
   if (request.method !== 'GET') return send(response, 405, 'Not allowed.');
   if (path === '/' || path === '/index.html') return file(response, 'planner/index.html');
   if (path === '/stories.json') return file(response, 'stories.json');
-  if (path.startsWith('/planner/') || path.startsWith('/app/')) return file(response, path.slice(1));
+  if (path.startsWith('/planner/')) return file(response, path.slice(1));
+  if (path.startsWith('/app/')) return appFile(response, path.slice('/app/'.length));
   send(response, 404, 'Not found.');
 });
 
@@ -134,6 +177,7 @@ const feed = createServer((request, response) => {
       const changed = !seen || seen.app !== app || seen.stories?.join() !== stories.join();
       seen = { app, stories, at: new Date().toISOString() };
       if (changed) writeFileSync(SEEN, JSON.stringify(seen, null, 2) + '\n');
+      updater?.want(app); // (fetched in the background if new; this answer does not wait)
     }
     return json(response, 200, readPlan(), OPEN);
   }

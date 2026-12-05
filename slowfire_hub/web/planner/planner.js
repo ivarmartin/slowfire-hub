@@ -525,11 +525,12 @@ try {
   draw();
   $('scroller').scrollLeft = 0;
   say(plan.bookings.length ? '' : 'Nothing planned yet.');
-  // The app for the preview is not part of this repository: the hub will fetch it from
-  // slowfire.tv. Until it has one, the preview says so instead of showing an empty frame.
-  const hasApp = await fetch('app/version.json').then((r) => r.ok, () => false);
-  $('preview-controls').hidden = !hasApp;
-  $('no-preview').hidden = hasApp;
+  // The app for the preview is not part of this repository: the hub fetches it from
+  // builds.slowfire.tv. Until it has one, the preview says so instead of showing an empty frame.
+  const app = await fetch('app/version.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  $('preview-controls').hidden = !app;
+  $('no-preview').hidden = !!app;
+  $('app-version').textContent = app?.app ? `Slowfire ${app.app}` : '';
 } catch {
   say('The hub did not answer. Reload the page.', true);
 }

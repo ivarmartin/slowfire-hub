@@ -1,5 +1,5 @@
 name: Slowfire Hub
-version: "0.3.0"
+version: "0.4.0"
 slug: slowfire_hub
 description: Plan stories for the Slowfire TV app on a timeline, preview any day, and serve the calendar the TV reads
 url: https://github.com/ivarmartin/slowfire-hub
@@ -18,3 +18,7 @@ ports:
   8765/tcp: 8765
 ports_description:
   8765/tcp: Calendar feed for the Slowfire app (read-only)
+# The preview's app (in /data/app) is fetched again when missing, so backups leave it out.
+backup_exclude:
+  - "app"
+  - "app/*"

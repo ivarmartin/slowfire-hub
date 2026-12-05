@@ -12,8 +12,8 @@ Open **Slowfire** in the sidebar.
 - **Click a bar** to fill in its settings, switch it off, or remove it.
 - **Preview:** pick one of the story's days and an hour. **Play the day** runs through it. The
   **Weather** buttons choose the weather for the preview (it is not known ahead): one sky, and
-  any of windy, snow on the ground and frost. (In 0.3.0 the preview is off: a coming version
-  fetches the app for it from slowfire.tv.)
+  any of windy, snow on the ground and frost. Below the picture: which Slowfire version the
+  preview runs.
 
 Every change is saved at once, and the TV follows within a minute.
 
@@ -29,7 +29,19 @@ The TV reads `http://<this machine>:8765/plan.json`. It is read-only and holds n
 calendar. If you do not want the port open, the add-on's Network settings can close it, but then
 the TV gets no calendar.
 
+## The preview's app
+
+The preview is the Slowfire app itself, fetched from `builds.slowfire.tv`: the version your TV
+reports, or the newest if no TV has asked for the calendar yet. That is the only address the hub
+contacts, and it sends nothing about you or your calendar (only which version it wants).
+
+Every build there is signed. The hub checks the signature, and every file against the list the
+signature covers, before it uses a build; anything that does not match is thrown away. It keeps
+the newest two builds in its data. If it cannot reach builds.slowfire.tv, it keeps using what it
+has (or, the first time, the planner says the preview is not here yet); the add-on's **Log** says
+what happened.
+
 ## Your data
 
 The calendar is `plan.json` in the add-on's data, with the previous version beside it. Both are
-part of Home Assistant's backups.
+part of Home Assistant's backups. The preview's app is left out of backups: it is fetched again.
