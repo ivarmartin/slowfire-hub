@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.8
+
+- Advent Sundays: on each of the four Sundays before Christmas the foxes carry a small table to the fire in the afternoon, light one candle more than the Sunday before, and gather round it with glögg and saffron buns until evening (16 to 21).
+- Christmas: from Christmas Eve morning to Christmas Day evening, with the presents opened one by one, meals at the table three times a day, talk and dancing.
+- The get well gift: the tent is put up poles first, then the tarp; its pennant is gone and the lantern hangs clear of the tent.
+- Lucia and the get well gift keep to this side of the stream.
+- Needs a Slowfire newer than 0.39.10 (the stream and the real-size world); older versions show the stories as before.
+
 ## 0.5.7
 
 - The get well gift: visitors set what they bring on a small heap by the tent, where it stays until the tidying (needs Slowfire 0.39.10; older versions show the gift as before).

@@ -3,7 +3,7 @@
   "stories": {
     "advent-star": {
       "title": "Advent star",
-      "summary": "A paper Advent star hangs from a pine branch at the forest's edge from the first of December to Twelfth Night, glowing warm after dark. Every year.",
+      "summary": "A paper Advent star hangs from a pine branch at the forest's edge from the first of December to Twelfth Night, glowing warm after dark. On each of the four Advent Sundays the foxes carry a small table to the fire in the afternoon, light one candle more than the Sunday before, and gather round it until evening with glogg and saffron buns. Every year.",
       "buildDays": 0,
       "revealHour": 0,
       "tidyDays": 36,
@@ -51,7 +51,7 @@
     },
     "christmas": {
       "title": "Christmas",
-      "summary": "On 18 December the foxes put up a spruce right of the fire, and dress it a little each day: baubles from the 18th to the 20th, the string of lights on the 21st, the star on top on the 22nd. On the 23rd a fox in a red cap brings the sack and lays the presents under the tree. On Christmas Eve morning (7 to 9) the foxes open their presents by the fire and round the tree, now and then dancing round it, and paper ends up everywhere. The tree stays until 6 January. Every year.",
+      "summary": "On 18 December the foxes put up a spruce right of the fire, and dress it a little each day: baubles from the 18th to the 20th, the string of lights on the 21st, the star on top on the 22nd. On the 23rd a fox in a red cap brings the sack and lays the presents under the tree. On Christmas Eve and Christmas Day the foxes and the kits are about by the fire from morning to night: on Christmas Eve morning the presents are opened, one by one, and put on a heap; the grown-ups talk in twos and threes, now and then one or two dance; the kits run about and play; three times a day they all eat at a table. The tree stays until 6 January. Every year.",
       "buildDays": 6,
       "revealHour": 7,
       "tidyDays": 13,
