@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.7
+
+- The get well gift: visitors set what they bring on a small heap by the tent, where it stays until the tidying (needs Slowfire 0.39.10; older versions show the gift as before).
+
 ## 0.5.6
 
 - The builders' piles: at Christmas, Lucia and the get well gift, what the folk carry in is stacked on a pile and taken from it again as they build (needs Slowfire 0.39.9; older versions show the stories as before).
