@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.6
+
+- The builders' piles: at Christmas, Lucia and the get well gift, what the folk carry in is stacked on a pile and taken from it again as they build (needs Slowfire 0.39.9; older versions show the stories as before).
+- The tomte sets his presents down one by one.
+- The get well gift is built through its whole morning, not all at once at noon.
+
 ## 0.5.5
 
 - The get well gift at night: a storm lantern on a pole lights the tent (needs Slowfire 0.39.2 on the
