@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.9
+
+- Lucia: the train sings round the fire, in verses with a pause between.
+- Advent Sundays: the kits take their saffron buns beside the table, not in front of it.
+- Needs Slowfire 0.40.0 for the singing; older versions show Lucia as before.
+
 ## 0.5.8
 
 - Advent Sundays: on each of the four Sundays before Christmas the foxes carry a small table to the fire in the afternoon, light one candle more than the Sunday before, and gather round it with glögg and saffron buns until evening (16 to 21).
