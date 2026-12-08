@@ -108,7 +108,12 @@ Buttons** instead of its automation.)
 The preview is the Slowfire app itself, fetched from `builds.slowfire.tv`: the version your TV
 reports, or the newest if no TV has asked for the calendar yet (or the TV runs a version that
 is not there; the planner then says which version the TV runs). That is the only address the hub
-contacts, and it sends nothing about you or your calendar (only which version it wants).
+contacts, and it sends nothing about you or your calendar: only which version it wants, and
+that version's build key. The key comes from your TV's app (each app version carries its own);
+it shows the builds site that the hub asks for a version your TV already has. The hub keeps it
+in memory only, never writes it to its data or its log, and sends it nowhere else. Without a key
+(an older TV app, or right after a restart until the TV next asks for the calendar) the hub
+keeps the preview it has.
 
 Every build there is signed. The hub checks the signature, and every file against the list the
 signature covers, before it uses a build; anything that does not match is thrown away. It keeps
