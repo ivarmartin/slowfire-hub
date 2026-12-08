@@ -342,7 +342,7 @@ export function createHub({
   const OPEN = { 'Access-Control-Allow-Origin': '*' };
   const PREFLIGHT = {
     ...OPEN,
-    'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Slowfire-Build-Key',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Max-Age': '600',
   };
@@ -404,7 +404,9 @@ export function createHub({
         const changed = !seen || seen.app !== app || seen.stories?.join() !== stories.join();
         seen = { app, stories, at: new Date().toISOString() };
         if (changed) writeFileSync(SEEN, JSON.stringify(seen, null, 2) + '\n');
-        updater?.want(app); // (fetched in the background if new; this answer does not wait)
+        // The TV may send its app version's build key (contract-hub-pairing): it is handed to
+        // the updater and kept nowhere else. Never log it.
+        updater?.want(app, request.headers['x-slowfire-build-key']); // (fetched in the background if new; this answer does not wait)
       }
       return json(response, 200, readPlan(), OPEN);
     }

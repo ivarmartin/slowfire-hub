@@ -100,9 +100,20 @@ export function checkFile(manifest, path, buffer) {
   if (createHash('sha256').update(buffer).digest('hex') !== info.sha256) fail(`${path} does not match its sha256`);
 }
 
-/** GET a URL into a Buffer, refusing redirects, slow answers and anything over `max` bytes. */
-async function get(fetcher, url, max) {
-  const response = await fetcher(url, { redirect: 'error', signal: AbortSignal.timeout(TIMEOUT) });
+/** A build key as the TV sends it: 43 characters of base64url (contract-builds 2, §Keys). */
+export const isBuildKey = (key) => typeof key === 'string' && /^[A-Za-z0-9_-]{43}$/.test(key);
+
+/**
+ * GET a URL into a Buffer, refusing redirects, slow answers and anything over `max` bytes.
+ * With a build key, it goes along as Authorization: Bearer. The key is never put in an error
+ * or a log line: those name the address and the status only.
+ */
+async function get(fetcher, url, max, key) {
+  const response = await fetcher(url, {
+    redirect: 'error',
+    signal: AbortSignal.timeout(TIMEOUT),
+    ...(key ? { headers: { Authorization: `Bearer ${key}` } } : {}),
+  });
   if (response.status !== 200) {
     await response.body?.cancel().catch(() => {});
     const error = new Error(`${url} answered ${response.status}`);
@@ -142,17 +153,18 @@ export async function fetchLatest({ base = BASE, fetcher = fetch } = {}) {
  * Fetch one version into <dir>/<version>/, checked, through a temporary folder. Returns the
  * manifest. Leaves nothing behind on failure.
  */
-export async function download({ base = BASE, version, publicKey, dir, fetcher = fetch }) {
+export async function download({ base = BASE, version, publicKey, dir, fetcher = fetch, key }) {
   if (!isVersion(version)) fail('that is not a version');
-  const manifestBytes = await get(fetcher, versionUrl(base, version) + 'manifest.json', LIMITS.manifestBytes);
-  const sig = await get(fetcher, versionUrl(base, version) + 'manifest.sig', LIMITS.sigBytes);
+  if (!isBuildKey(key)) key = undefined;
+  const manifestBytes = await get(fetcher, versionUrl(base, version) + 'manifest.json', LIMITS.manifestBytes, key);
+  const sig = await get(fetcher, versionUrl(base, version) + 'manifest.sig', LIMITS.sigBytes, key);
   const manifest = readManifest(manifestBytes, sig.toString('utf8'), publicKey, version);
   const temp = join(dir, `.incoming-${version}`);
   await rm(temp, { recursive: true, force: true });
   await mkdir(temp, { recursive: true });
   try {
     for (const [path, info] of manifest.files) {
-      const body = await get(fetcher, fileUrl(base, version, path), info.bytes);
+      const body = await get(fetcher, fileUrl(base, version, path), info.bytes, key);
       checkFile(manifest, path, body);
       await mkdir(dirname(join(temp, path)), { recursive: true });
       await writeFile(join(temp, path), body);
@@ -223,6 +235,12 @@ export function createUpdater({ base = BASE, dir, publicKey, fetcher = fetch, lo
   let busy = false;
   let timer = null;
   let failures = 0;
+  // The build key of the version the TV runs, as the TV gave it (contract-hub-pairing: the
+  // X-Slowfire-Build-Key header). In memory only: never written to the data folder, never
+  // logged, sent nowhere but to the builds site. After a restart the TV's next read brings it.
+  let key = null; // { version, key }
+  let hurry = false; // want() was called while a fetch ran
+  const keyOf = (version) => (key && key.version === version ? key.key : undefined);
   const host = new URL(base).host;
 
   const use = async (version) => {
@@ -251,7 +269,7 @@ export function createUpdater({ base = BASE, dir, publicKey, fetcher = fetch, lo
           log(`using Slowfire ${version}, fetched before`);
         } else {
           log(`fetching Slowfire ${version} from ${host}`);
-          const manifest = await download({ base, version, publicKey, dir, fetcher });
+          const manifest = await download({ base, version, publicKey, dir, fetcher, key: keyOf(version) });
           await use(version);
           log(`Slowfire ${version} is ready (${manifest.files.size} files, ${(manifest.total / 1048576).toFixed(1)} MB)`);
         }
@@ -274,7 +292,7 @@ export function createUpdater({ base = BASE, dir, publicKey, fetcher = fetch, lo
           if ((await cachedVersions(dir)).includes(latest)) await use(latest);
           else {
             log(`Slowfire ${asked} (the TV's) is not on ${host}; fetching the newest, ${latest}, meanwhile`);
-            const manifest = await download({ base, version: latest, publicKey, dir, fetcher });
+            const manifest = await download({ base, version: latest, publicKey, dir, fetcher, key: keyOf(latest) });
             await use(latest);
             log(`Slowfire ${latest} is ready (${manifest.files.size} files, ${(manifest.total / 1048576).toFixed(1)} MB)`);
           }
@@ -287,11 +305,25 @@ export function createUpdater({ base = BASE, dir, publicKey, fetcher = fetch, lo
       failures++;
       const wait = Math.min(6 * 3_600_000, 60_000 * 2 ** (failures - 1)) * (0.5 + random());
       const keeping = current ? `the preview keeps Slowfire ${current.version}` : 'no preview until then';
-      log(`could not fetch ${version ? `Slowfire ${version}` : 'the newest version'} (${error.message}). Trying again in about ${roughly(wait)}; ${keeping}.`);
+      // 403: the builds site is locked and wants this version's key, which only the TV has.
+      const why =
+        error.status === 403
+          ? keyOf(version)
+            ? `${host} refused the key the TV gave for it`
+            : `${host} wants a key for it, and no TV has given one yet`
+          : error.message;
+      log(`could not fetch ${version ? `Slowfire ${version}` : 'the newest version'} (${why}). Trying again in about ${roughly(wait)}; ${keeping}.`);
       later(wait);
     } finally {
       busy = false;
-      if (target !== asked && !timer) run(); // the TV reported something else meanwhile
+      if (hurry) {
+        // The TV reported another version, or gave its key, while this ran: no waiting.
+        hurry = false;
+        failures = 0;
+        clearTimeout(timer);
+        timer = null;
+        run();
+      } else if (target !== asked && !timer) run(); // the TV reported something else meanwhile
     }
   }
 
@@ -312,16 +344,29 @@ export function createUpdater({ base = BASE, dir, publicKey, fetcher = fetch, lo
     /**
      * The TV reported its app version. A new one is worked on at once (from the cache if it is
      * there, else fetched), with any wait from earlier failures forgotten: only retrying the
-     * same version backs off.
+     * same version backs off. With the version's build key (the TV sends it along), a version
+     * that was refused for want of a key is tried again at once.
      */
-    want(version) {
-      if (!isVersion(version) || version === target) return;
-      target = version;
+    want(version, givenKey) {
+      if (!isVersion(version)) return;
+      // The TV's key for its own version (optional). A new one is worth a try at once.
+      let newKey = false;
+      if (isBuildKey(givenKey) && keyOf(version) !== givenKey) {
+        key = { version, key: givenKey };
+        newKey = true;
+      }
+      if (version === target) {
+        if (!newKey || current?.version === version) return;
+        log(`the TV gave the key for Slowfire ${version}`);
+      } else {
+        target = version;
+        log(`the TV now runs Slowfire ${version}`);
+      }
       failures = 0;
-      log(`the TV now runs Slowfire ${version}`);
       clearTimeout(timer);
       timer = null;
-      run(); // (if a fetch is running, this version follows as soon as it ends)
+      if (busy) hurry = true; // (a fetch is running: this follows as soon as it ends)
+      else run();
     },
     current: () => current,
     /** For tests: wait until nothing is running. */

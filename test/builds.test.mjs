@@ -264,3 +264,116 @@ test('the updater: no fallback for anything but "not there", nor when a preview 
   assert.ok(!s.asked.some((url) => url.endsWith('latest.json')));
   u.stop();
 });
+
+// ---- the locked builds site (contract-builds 2): a version is served only to its key ----
+
+const KEY_A = 'A'.repeat(43);
+const KEY_B = 'B'.repeat(43);
+
+/** The stand-in above, locked: every path under a version wants that version's key. */
+function locked(builds, keys, options) {
+  const inner = server(builds, options);
+  const sent = []; // [url, Authorization or undefined]
+  const fetcher = async (url, init = {}) => {
+    const auth = init.headers?.Authorization;
+    sent.push([url, auth]);
+    const version = /^\/app\/web\/(\d+\.\d+\.\d+)\//.exec(new URL(url).pathname)?.[1];
+    if (version && auth !== `Bearer ${keys[version]}`) return new Response('no', { status: 403 });
+    return inner.fetcher(url);
+  };
+  return { fetcher, sent, asked: inner.asked };
+}
+
+test('download: the key goes along on the manifest, the signature and every file, and nowhere else', async () => {
+  const dir = temp();
+  const s = locked({ '0.41.0': build('0.41.0') }, { '0.41.0': KEY_A });
+  await download({ base: 'https://b.test', version: '0.41.0', publicKey, dir, fetcher: s.fetcher, key: KEY_A });
+  assert.equal(s.sent.length, 4);
+  assert.ok(s.sent.every(([, auth]) => auth === `Bearer ${KEY_A}`));
+  assert.ok(existsSync(join(dir, '0.41.0', 'index.html')));
+  // Without the key, or with something that is not a key: refused, and nothing is left behind.
+  for (const key of [undefined, 'short', KEY_B]) {
+    await assert.rejects(
+      download({ base: 'https://b.test', version: '0.41.0', publicKey, dir: temp(), fetcher: s.fetcher, key }),
+      (error) => error.status === 403 && !error.message.includes(KEY_B),
+    );
+  }
+});
+
+test('the updater: a locked version waits for the TV’s key, then is fetched at once', async () => {
+  const dir = temp();
+  const s = locked({ '0.41.0': build('0.41.0') }, { '0.41.0': KEY_A }, { latest: '0.41.0' });
+  const lines = [];
+  const u = createUpdater({ base: 'https://b.test', dir, publicKey, fetcher: s.fetcher, log: (l) => lines.push(l), random: () => 0.5 });
+  await u.start('0.41.0'); // after a restart: the version is known, the key is not
+  await u.idle();
+  assert.equal(u.current(), null);
+  assert.ok(lines.some((l) => l.includes('wants a key for it, and no TV has given one yet')));
+  assert.ok(!s.sent.some(([url]) => url.endsWith('latest.json')), 'a refusal is not "not there": no fallback');
+  u.want('0.41.0'); // the same version without a key: it keeps its wait
+  await u.idle();
+  assert.equal(u.current(), null);
+  u.want('0.41.0', KEY_A); // the TV's next read brings the key: no waiting
+  await u.idle();
+  assert.equal(u.current().version, '0.41.0');
+  const before = s.sent.length;
+  u.want('0.41.0', KEY_A); // the same key again: nothing to do
+  await u.idle();
+  assert.equal(s.sent.length, before);
+  // latest.json is never sent a key; no line of the log holds one.
+  assert.ok(s.sent.filter(([url]) => url.endsWith('latest.json')).every(([, auth]) => auth === undefined));
+  assert.ok(!lines.some((l) => l.includes(KEY_A)));
+  u.stop();
+});
+
+test('the updater: a refused key keeps the cached preview; a key opens only its own version', async () => {
+  const dir = temp();
+  const s = locked({ '0.41.0': build('0.41.0'), '0.42.0': build('0.42.0') }, { '0.41.0': KEY_A, '0.42.0': KEY_B });
+  const lines = [];
+  const u = createUpdater({ base: 'https://b.test', dir, publicKey, fetcher: s.fetcher, log: (l) => lines.push(l), random: () => 0.5 });
+  await u.start('0.41.0');
+  u.want('0.41.0', KEY_A);
+  await u.idle();
+  assert.equal(u.current().version, '0.41.0');
+  u.want('0.42.0', KEY_A); // the TV updated but sends a key the site refuses
+  await u.idle();
+  assert.equal(u.current().version, '0.41.0', 'the cached preview stays');
+  assert.ok(lines.some((l) => l.includes('refused the key the TV gave for it') && l.includes('keeps Slowfire 0.41.0')));
+  // The old version's key is never sent for the new version's files once the right one is known.
+  u.want('0.42.0', KEY_B);
+  await u.idle();
+  assert.equal(u.current().version, '0.42.0');
+  assert.ok(s.sent.filter(([url]) => url.includes('/0.42.0/')).slice(-4).every(([, auth]) => auth === `Bearer ${KEY_B}`));
+  assert.ok(!lines.some((l) => l.includes(KEY_A) || l.includes(KEY_B)));
+  u.stop();
+});
+
+test('the updater: a key that arrives while a fetch runs is used as soon as that fetch ends', async () => {
+  const dir = temp();
+  const s = locked({ '0.41.0': build('0.41.0') }, { '0.41.0': KEY_A });
+  let u;
+  let given = false;
+  const fetcher = async (url, init) => {
+    if (!given && url.endsWith('/0.41.0/manifest.json')) {
+      given = true;
+      u.want('0.41.0', KEY_A); // the TV's read comes in while the keyless try is on its way
+    }
+    return s.fetcher(url, init);
+  };
+  u = createUpdater({ base: 'https://b.test', dir, publicKey, fetcher, log: () => {}, random: () => 0.5 });
+  await u.start('0.41.0');
+  await u.idle();
+  assert.equal(u.current().version, '0.41.0');
+  u.stop();
+});
+
+test('the updater: an open builds site still works without any key', async () => {
+  const dir = temp();
+  const s = server({ '0.39.3': build('0.39.3') }, { latest: '0.39.3' });
+  const u = createUpdater({ base: 'https://b.test', dir, publicKey, fetcher: s.fetcher, log: () => {}, random: () => 0.5 });
+  await u.start('0.39.3');
+  u.want('0.39.3', 'not a key at all');
+  await u.idle();
+  assert.equal(u.current().version, '0.39.3');
+  u.stop();
+});

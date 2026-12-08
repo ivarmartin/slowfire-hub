@@ -122,7 +122,7 @@ test('the preflight lets a TV send its key', async () => {
     const r = await h.tv(path, { method: 'OPTIONS', headers: { Origin: 'file://', 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'authorization' } });
     assert.equal(r.status, 204);
     assert.equal(r.headers.get('access-control-allow-origin'), '*');
-    assert.equal(r.headers.get('access-control-allow-headers'), 'Authorization, Content-Type');
+    assert.equal(r.headers.get('access-control-allow-headers'), 'Authorization, Content-Type, X-Slowfire-Build-Key');
     assert.equal(r.headers.get('access-control-allow-methods'), 'GET, POST, OPTIONS');
   }
 });
