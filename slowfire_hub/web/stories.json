@@ -3,14 +3,20 @@
   "stories": {
     "advent-star": {
       "title": "Advent star",
-      "summary": "A paper Advent star hangs from a pine branch at the forest's edge from the first of December to Twelfth Night, glowing warm after dark. On each of the four Advent Sundays the foxes carry a small table to the fire in the afternoon, light one candle more than the Sunday before, and gather round it until evening with glogg and saffron buns. Every year.",
+      "summary": "A paper Advent star hangs from a pine branch at the forest's edge from the first Advent Sunday (or the first of December, if that comes first) to Twelfth Night, glowing warm after dark. On each Advent Sunday before Christmas Eve two foxes carry a small table to the fire in the afternoon and set out the candlestick, a pot of glogg, mugs and a basket of saffron buns; at four they light one candle more than the Sunday before, and the foxes and kits gather round until evening. Every year.",
       "buildDays": 0,
       "revealHour": 0,
       "tidyDays": 36,
       "settings": [],
       "repeat": "yearly",
+      "starts": "advent",
+      "ends": "01-06",
       "zone": "none",
-      "file": true
+      "file": true,
+      "bookedBy": "tv",
+      "when": {
+        "rule": "advent"
+      }
     },
     "birthday": {
       "title": "Birthday",
@@ -58,7 +64,13 @@
       "settings": [],
       "repeat": "yearly",
       "zone": "tree",
-      "file": true
+      "file": true,
+      "bookedBy": "tv",
+      "when": {
+        "rule": "fixed",
+        "month": 12,
+        "day": 24
+      }
     },
     "get-well": {
       "title": "Get well",
@@ -95,7 +107,13 @@
       "settings": [],
       "repeat": "yearly",
       "zone": "front",
-      "file": true
+      "file": true,
+      "bookedBy": "tv",
+      "when": {
+        "rule": "fixed",
+        "month": 12,
+        "day": 13
+      }
     }
   }
 }

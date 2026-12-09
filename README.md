@@ -6,7 +6,9 @@ A Home Assistant add-on for **Slowfire**, an ambient campfire for your TV by IVA
 low-poly clearing that follows the real time of day, the weather and the seasons. Slowfire works
 on its own with just a place; the hub is what connects it to Home Assistant and lets you plan
 its **stories** (things that play out over several days: the fox folk build something, there is
-a big day, they tidy up).
+a big day, they tidy up). Holidays are the TV's own: from Slowfire 0.41 it books them from its
+own menu ("the tv rules all", Martin, 9 Dec 2026); the hub keeps the gifts and everything
+Home Assistant does.
 
 | What                 | Value                                                                       |
 | -------------------- | --------------------------------------------------------------------------- |

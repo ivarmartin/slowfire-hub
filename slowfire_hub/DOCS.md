@@ -6,7 +6,8 @@ Plan the stories the Slowfire TV app tells, and preview any day of them.
 
 Open **Slowfire** in the sidebar.
 
-- **Add a story** with the menu at the top right. It lands a week or so ahead.
+- **Add a story** with the menu at the top right. It lands a week or so ahead. The menu holds
+  the gifts (a birthday, get well); holidays are not in it: the TV books those itself (below).
 - **Drag its bar** to move it. The striped part is the days of building, the solid part the big
   day, the pale part the tidying.
 - **Click a bar** to fill in its settings, switch it off, or remove it.
@@ -16,6 +17,21 @@ Open **Slowfire** in the sidebar.
   preview runs.
 
 Every change is saved at once, and the TV follows within a minute.
+
+## Holidays are the TV's
+
+"The tv rules all. No booking holidays in ha" (Martin, 9 Dec 2026). From Slowfire 0.41 the TV
+books the holidays itself (Advent, Lucia, Christmas, and more to come), from switches in its own
+menu, and passes over any holiday booking it gets from the hub. The hub keeps the personal
+things: the gifts (birthday, get well, with their settings), for now (they might move to the TV
+later), Home Assistant's buttons and the `slowfire_show` event, and the weather.
+
+- Holidays booked in the planner before stay in the calendar, grey and marked **older TVs
+  only**. A TV on an app before 0.41 still gets them (so a TV that has not been updated keeps its
+  Christmas); a TV on 0.41 or newer does not. They can be removed, not moved or changed. A later
+  hub clears them away by itself.
+- The planner still warns when a gift would stand on a holiday's ground, from the holiday's usual
+  days. It cannot know whether the TV has that holiday switched on.
 
 ## Moving a story that has started
 

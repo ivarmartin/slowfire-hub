@@ -1,5 +1,12 @@
 # Changelog
 
+## Next: holidays are the TV's
+
+- **Holidays are the TV's own** ("the tv rules all. No booking holidays in ha", Martin, 9 Dec 2026). From Slowfire 0.41 the TV books Advent, Lucia and Christmas itself, from switches in its own menu. The planner no longer offers them in **Add a story**; birthday and get well (the gifts) stay here, for now.
+- Holidays you booked before stay, grey and marked **older TVs only**: a TV on an app before 0.41 still gets them, so updating the hub before the TV loses no Christmas. A TV on 0.41 or newer does not get them. They can be removed, not changed.
+- The planner still warns when a gift would stand where a holiday builds (the Christmas tree's ground, say), from the holiday's usual days.
+- Story files: Advent star comes out on the first Advent Sunday (or 1 December, if that is first) and goes on 6 January; the holiday files say their day (`when`), which older apps pass over.
+
 ## 0.5.10
 
 - **The build key:** the Slowfire builds site is being locked, so that the app can no longer be copied from a public address. A TV running Slowfire 0.40.1 or newer hands the hub its version's build key, and the hub sends it when it fetches that version for the planner's preview. The key is kept in memory only: never in the hub's data or log, and sent nowhere else.

@@ -3,7 +3,7 @@
 // Every change is saved at once to the hub (api/plan), where the TV reads it within a minute.
 // No packages: plain browser code. plan.mjs (the day arithmetic and the checks) is shared with
 // the server.
-import { clashes, dateOf, dayOf, extraDays, occurrences, shift, span, underWay, zoneOf } from './plan.mjs';
+import { byTv, clashes, dateOf, dayOf, extraDays, occurrences, shift, span, underWay, zoneOf } from './plan.mjs';
 
 const $ = (id) => document.getElementById(id);
 const COLUMN = 42; // px per day (planner.css: --col)
@@ -52,6 +52,10 @@ const nameOf = (booking) => {
   const extra = booking.settings.name ? `: ${booking.settings.name}` : '';
   return `${story ? story.title : booking.story}${extra}`;
 };
+/** A holiday booked here before the TV booked them itself: kept, as it was, for older TV apps. */
+const kept = (booking) => byTv(storyOf(booking));
+const KEPT_NOTE =
+  'From Slowfire 0.41 your TV books the holidays itself (in its own menu). This booking stays only for a TV on an older app; it can be removed, not changed.';
 const pretty = (day) =>
   dateOf(day).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 
@@ -176,12 +180,15 @@ function drawRows() {
       bar.className = 'bar';
       bar.classList.toggle('chosen', booking.id === chosen);
       bar.classList.toggle('off', booking.off === true);
+      bar.classList.toggle('kept', kept(booking));
       bar.classList.toggle('clash', clashes(booking, plan, catalogue, firstDay, lastDay).length > 0);
       const { first } = span({ ...booking, day }, story);
       bar.style.left = `${column(first) * COLUMN + 2}px`;
       const more = extraDays(booking, story); // (a story as long as the booking says: the get well gift)
       bar.style.width = `${(story.buildDays + 1 + more + story.tidyDays) * COLUMN - 4}px`;
-      bar.title = `${nameOf(booking)}: from ${pretty(first)}, the day is ${pretty(day)}${story.repeat === 'yearly' ? ' (every year)' : ''}`;
+      bar.title = kept(booking)
+        ? `${nameOf(booking)}: kept for older TV apps (the TV books it itself from 0.41)`
+        : `${nameOf(booking)}: from ${pretty(first)}, the day is ${pretty(day)}${story.repeat === 'yearly' ? ' (every year)' : ''}`;
       for (const [kind, days] of [['build', story.buildDays], ['big', 1 + more], ['tidy', story.tidyDays]]) {
         const part = document.createElement('div');
         part.className = kind;
@@ -190,7 +197,7 @@ function drawRows() {
       }
       const label = document.createElement('div');
       label.className = 'label';
-      label.textContent = nameOf(booking) + countedUp(booking, story, years);
+      label.textContent = kept(booking) ? `${nameOf(booking)} (older TVs only)` : nameOf(booking) + countedUp(booking, story, years);
       bar.append(label);
       drag(bar, booking);
       row.append(bar);
@@ -235,6 +242,7 @@ function drag(bar, booking) {
       bar.removeEventListener('pointermove', move);
       bar.classList.remove('dragging');
       if (by === 0) return choose(booking.id);
+      if (kept(booking)) return draw(); // (kept as it was: not moved)
       const toDay = shift(booking.day, by);
       if (await mayMove(booking, toDay)) {
         booking.day = toDay;
@@ -261,7 +269,9 @@ function warningsFor(booking, story) {
     if (seen.has(other.id)) continue;
     seen.add(other.id);
     list.push(
-      `Shares its ground (${zoneOf(booking, story)}) with ${nameOf(other)} around ${pretty(day)}: both would build in the same place. Move one of them, or choose another place for it.`,
+      other.tv
+        ? `Shares its ground (${zoneOf(booking, story)}) with the TV's own ${nameOf(other)} around ${pretty(day)}, if the TV has it switched on: both would build in the same place. Move this one, or choose another place for it.`
+        : `Shares its ground (${zoneOf(booking, story)}) with ${nameOf(other)} around ${pretty(day)}: both would build in the same place. Move one of them, or choose another place for it.`,
     );
   }
   if (tv?.stories && !tv.stories.includes(booking.story))
@@ -294,6 +304,11 @@ function drawDetails() {
     Object.assign(document.createElement('h2'), { textContent: nameOf(booking) }),
     Object.assign(document.createElement('p'), { className: 'summary', textContent: story.summary }),
   );
+  if (kept(booking)) {
+    box.append(Object.assign(document.createElement('p'), { className: 'spanned', textContent: KEPT_NOTE }));
+    box.append(removeButton(booking));
+    return;
+  }
   for (const text of warningsFor(booking, story))
     box.append(Object.assign(document.createElement('p'), { className: 'warning', textContent: text }));
   if (story.repeat === 'yearly')
@@ -347,15 +362,24 @@ function drawDetails() {
   check.className = 'check';
   check.append(off, 'Show it on the TV');
   box.append(check);
+  box.append(removeButton(booking));
+}
+function removeButton(booking) {
   const remove = Object.assign(document.createElement('button'), { type: 'button', className: 'danger', textContent: 'Remove from the calendar' });
   remove.addEventListener('click', async () => {
-    const sure = await ask(`Remove ${nameOf(booking)}?`, 'It disappears from the calendar and from the TV. This cannot be undone here.', 'Remove it');
+    const sure = await ask(
+      `Remove ${nameOf(booking)}?`,
+      kept(booking)
+        ? 'It disappears from the calendar, and from a TV on an older app. A TV on Slowfire 0.41 or newer keeps its own holidays. This cannot be undone here.'
+        : 'It disappears from the calendar and from the TV. This cannot be undone here.',
+      'Remove it',
+    );
     if (!sure) return;
     plan.bookings = plan.bookings.filter((b) => b !== booking);
     chosen = null;
     await save('Removed.');
   });
-  box.append(remove);
+  return remove;
 }
 
 // ---- The preview: the app itself, set to a moment ----
@@ -520,7 +544,8 @@ $('add').addEventListener('click', async () => {
 
 try {
   await load();
-  for (const [kind, story] of Object.entries(catalogue.stories)) $('add-story').append(new Option(story.title, kind));
+  // (not the holidays: the TV books those itself, from its own menu)
+  for (const [kind, story] of Object.entries(catalogue.stories)) if (!byTv(story)) $('add-story').append(new Option(story.title, kind));
   drawMonths();
   drawDays();
   draw();
