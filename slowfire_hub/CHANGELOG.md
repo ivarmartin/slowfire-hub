@@ -1,5 +1,9 @@
 # Changelog
 
+## Next
+
+- **The new Slowfire mark:** the add-on's icon is the Slowfire campfire, and its logo is the campfire with the Slowfire name. The planner page has the campfire as its tab icon.
+
 ## 0.5.10
 
 - **The build key:** the Slowfire builds site is being locked, so that the app can no longer be copied from a public address. A TV running Slowfire 0.40.1 or newer hands the hub its version's build key, and the hub sends it when it fetches that version for the planner's preview. The key is kept in memory only: never in the hub's data or log, and sent nowhere else.

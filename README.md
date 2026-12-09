@@ -1,4 +1,4 @@
-<img src="slowfire_hub/logo.png" alt="Slowfire Hub" width="350">
+<img src="slowfire_hub/logo.png" alt="Slowfire Hub" width="250">
 
 # Slowfire Hub
 
