@@ -1,6 +1,7 @@
 # Slowfire Hub
 
-Plan the stories the Slowfire TV app tells, and preview any day of them.
+Pair your TVs, let Home Assistant trigger the Slowfire fire, and book gifts (a birthday, get
+well); preview any day of them. The TV chooses holidays itself.
 
 ## Use
 
