@@ -117,8 +117,65 @@ Before 0.5.0 the fire lived in Home Assistant: the helpers `input_number.campfir
 `input_button.campfire_log`, `input_button.campfire_event`, `input_button.campfire_water`,
 `input_text.campfire_show`, and the automations "Campfire - burn down", "throw a log", "water"
 and "white button". **Keep them until every TV has paired with the hub and works**: an older
-Slowfire still uses them. After that they can go. (Pick the white button under **The fire →
-Buttons** instead of its automation.)
+Slowfire still uses them. Then move them over as below, and delete the helpers last.
+
+Each old automation keeps its trigger (the door, the sunset, the button); only its action
+changes, to **Fire event** with event type `slowfire_show` and a `name`. Every paired TV plays
+it within a few seconds.
+
+| Old automation | What to do |
+| --- | --- |
+| "Campfire - burn down" | Delete it. The hub burns the fire down by itself. |
+| "throw a log" | Keep the trigger; action: `slowfire_show`, `name: log`. |
+| "water" | Keep the trigger; action: `slowfire_show`, `name: water`. |
+| "white button" (single press a surprise) | Easiest: delete it and pick the button under **The fire → Buttons**, with single press a surprise. Or keep it as an automation: action `slowfire_show`, `name: surprise`. |
+| Anything that wrote a show into `input_text.campfire_show` | Action: `slowfire_show`, with the show as `name` (e.g. `plane`). |
+
+A log, for example (the trigger is whatever yours was):
+
+```yaml
+alias: Slowfire - throw a log
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.front_door # yours
+    to: "on"
+actions:
+  - event: slowfire_show
+    event_data:
+      name: log
+```
+
+Water is the same with `name: water`. A button that sends events (a Zigbee button seen as an
+`event` entity), kept as an automation, with a single press a surprise:
+
+```yaml
+alias: Slowfire - white button
+triggers:
+  - trigger: state
+    entity_id: event.white_button # yours
+conditions:
+  - condition: state
+    entity_id: event.white_button
+    attribute: event_type
+    state: single # what your button calls a single press
+actions:
+  - event: slowfire_show
+    event_data:
+      name: surprise
+```
+
+(Trigger on the entity itself, not on `event_type`: two single presses in a row leave
+`event_type` the same, and the second would be missed.)
+
+Holidays are not moved: the TV books them itself (see **Holidays are the TV's**). An automation
+can still play any show on any day, such as `wolf` at sunset.
+
+When every automation is moved and the TVs work, delete the helpers
+`input_number.campfire_fuel`, `input_button.campfire_log`, `input_button.campfire_event`,
+`input_button.campfire_water` and `input_text.campfire_show`. Nothing in the hub needs them.
+
+To test without an automation: **Developer tools → Events**, event type `slowfire_show`, event
+data `name: log`.
 
 ## The preview's app
 
