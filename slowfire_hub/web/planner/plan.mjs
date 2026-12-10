@@ -1,5 +1,5 @@
 // Copied from slowfire's src/story/calendar.mjs by `pnpm hub`: change it there, never here.
-// sha256 08c8de09142a751b83d99103ec6c54823e8acdecf5432047aac16efe87335faf (of everything below this line)
+// sha256 26bc97804682f138dfc75abe2658a982e966b840b5ab7b6473b754fbd557c26a (of everything below this line)
 // The calendar's rules: a list of bookings, each one story placed on a day. Plain functions (no
 // files, no network, no page) so they can be tested and shared: the hub's planner and server use
 // them (the hub keeps a copy, web/planner/plan.mjs, which `pnpm hub` writes from this file: change
@@ -89,6 +89,58 @@ export function zoneOf(booking, story) {
  */
 export const textMax = (field) =>
   Number.isInteger(field.max) && field.max > 0 ? Math.min(40, field.max) : 40;
+
+// ---- The catalogue: what can be booked, worked out from the story files ----
+// The hub gets it from `pnpm hub`; the TV and the Companion app work it out the same way from the
+// story files they have, so all three warn and clean alike.
+
+/** A timeline moment like "-5d 08:00" as whole days and the hour: { days: -5, hours: 8 }. */
+function offsetOf(text) {
+  const m = /^\s*(-?\d+)d(?:\s+(\d{1,2}):(\d{2}))?/.exec(String(text));
+  return m ? { days: Number(m[1]), hours: Number(or(m[2], 0)) } : { days: 0, hours: 0 };
+}
+
+/**
+ * A story file's entry in the catalogue: how many days it reaches before and after its day
+ * (from its timeline), the hour of its show, and what a booking of it fills in.
+ */
+export function catalogueOf(file) {
+  const t = file.timeline;
+  return {
+    title: file.title,
+    summary: file.summary,
+    buildDays: Math.max(0, -offsetOf(or(t.build, t.show).from).days),
+    revealHour: offsetOf(t.show.from).hours,
+    tidyDays: Math.max(0, offsetOf(or(t.tidy, t.show).to).days),
+    settings: file.settings,
+    ...(file.repeat ? { repeat: file.repeat } : {}),
+    // (a day that moves with the year, and an end date of its own: format.ts; the planner's bar
+    // is still drawn from the booked day, its latest start)
+    ...(file.starts ? { starts: file.starts } : {}),
+    ...(file.ends ? { ends: file.ends } : {}),
+    ...(file.lasts ? { lasts: file.lasts } : {}),
+    zone: file.zone,
+    file: true,
+  };
+}
+
+/**
+ * The catalogue of these story files, with the holidays the TV books itself marked
+ * (`bookedBy: "tv"`, and their day each year, `when`) from the TV's holiday list
+ * (holiday-list.ts: [{ id, story, when }]). `base` is any catalogue to start from.
+ */
+export function catalogueFrom(files, holidays, base) {
+  const stories = {};
+  const start = base && base.stories ? base.stories : {};
+  for (const id of Object.keys(start)) stories[id] = start[id];
+  for (const file of files) stories[file.id] = catalogueOf(file);
+  for (const holiday of holidays) {
+    const story = stories[holiday.id];
+    if (!holiday.story || !story) continue;
+    stories[holiday.id] = { ...story, bookedBy: 'tv', ...(holiday.when ? { when: holiday.when } : {}) };
+  }
+  return { ...(base || {}), stories };
+}
 
 /** Zones that share ground (the app's zones.ts: "across" covers most of "left"). */
 const SHARE = { across: ['left'], left: ['across'] };
