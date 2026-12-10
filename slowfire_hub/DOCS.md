@@ -3,6 +3,13 @@
 Pair your TVs, let Home Assistant trigger the Slowfire fire, and book gifts (a birthday, get
 well); preview any day of them. The TV chooses holidays itself.
 
+## What it runs on
+
+A Home Assistant install with add-ons (Home Assistant OS or Supervised) on a 64-bit machine:
+`aarch64` (a Home Assistant Green or Yellow, a Raspberry Pi 4 or 5 on the 64-bit system) or
+`amd64` (an ordinary PC or mini PC). A 32-bit box (`armv7`, such as an older Raspberry Pi on
+the 32-bit system) does not see the add-on: Home Assistant itself no longer supports those.
+
 ## Use
 
 Open **Slowfire** in the sidebar.

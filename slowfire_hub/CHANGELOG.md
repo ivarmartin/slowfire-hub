@@ -3,6 +3,7 @@
 ## Next
 
 - A story can set the most letters a text setting takes (`max`, at most 40): the festive banner takes 28, as the TV shows.
+- Docs: which machines the add-on runs on (64-bit: `aarch64`, `amd64`).
 
 ## 0.6.0
 
