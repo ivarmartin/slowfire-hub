@@ -80,14 +80,18 @@ const SHARE = { across: ['left'], left: ['across'] };
  */
 export function clashes(booking, plan, catalogue, from, to) {
   const story = catalogue.stories[booking.story];
-  if (!story || booking.off) return [];
+  if (!story || booking.off || byTv(story)) return [];
   const mine = zoneOf(booking, story);
   if (!mine) return [];
   const found = [];
-  for (const other of plan.bookings) {
+  // (the holidays on their usual days, as the TV books them, in place of any booking of them kept
+  // for an older app: the TV may have one switched off, but it is safer to warn)
+  const others = [...plan.bookings.filter((b) => !byTv(catalogue.stories[b.story])), ...tvHolidays(catalogue, from, to)];
+  for (const other of others) {
     if (other.id === booking.id || other.off) continue;
-    const theirs = catalogue.stories[other.story];
-    if (!theirs) continue;
+    const listed = catalogue.stories[other.story];
+    if (!listed) continue;
+    const theirs = other.tv ? { ...listed, repeat: undefined } : listed;
     const zone = zoneOf(other, theirs);
     if (zone !== mine && !(SHARE[mine] ?? []).includes(zone)) continue;
     for (const a of occurrences(booking, story, from, to)) {
@@ -154,4 +158,139 @@ export function clean(raw, catalogue) {
     bookings.push({ id, story: item.story, day: item.day, settings, ...(item.off === true ? { off: true } : {}) });
   }
   return { plan: { bookings }, problems };
+}
+
+// ---- Holidays: the TV's own (Martin, 9 Dec 2026: "the tv rules all. No booking holidays in ha") ----
+// From Slowfire 0.41.0 the TV books holidays itself, from toggles in its own menu. The catalogue
+// marks those stories `bookedBy: "tv"` (pnpm hub, from the app's holiday list) with their day
+// each year (`when`). The planner no longer offers them; a booking made before is kept, as it
+// was, for TVs on an older app only (they still need it for Christmas), until a later hub drops it.
+
+/** The first app that books holidays itself. */
+export const TV_BOOKS_FROM = [0, 41, 0];
+
+/** Is this story one the TV books by itself? */
+export const byTv = (story) => story?.bookedBy === 'tv';
+
+/**
+ * Does an app of this version book holidays itself? A version like "0.41.0"; anything else (no
+ * version, an older app's own way of saying it, nonsense) counts as an older app, which keeps
+ * what it had.
+ */
+export function booksHolidays(app) {
+  const match = /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(String(app ?? ''));
+  if (!match) return false;
+  const [a, b, c] = match.slice(1).map(Number);
+  const [x, y, z] = TV_BOOKS_FROM;
+  return a !== x ? a > x : b !== y ? b > y : c >= z;
+}
+
+/**
+ * The calendar for a TV running `app`: as it is for an older app; without the bookings of
+ * stories the TV books itself for one that books them (it would pass them over anyway).
+ */
+export function planFor(plan, catalogue, app) {
+  if (!booksHolidays(app)) return plan;
+  return { ...plan, bookings: plan.bookings.filter((b) => !byTv(catalogue.stories[b.story])) };
+}
+
+/**
+ * What a saved calendar may not become: a booking of a story the TV books itself can be kept
+ * (exactly as it was) or removed, never added or changed. Returns a list of problems.
+ */
+export function heldBack(next, saved, catalogue) {
+  const problems = [];
+  const before = new Map(saved.bookings.map((b) => [b.id, JSON.stringify(b)]));
+  for (const booking of next.bookings) {
+    const story = catalogue.stories[booking.story];
+    if (!byTv(story)) continue;
+    const was = before.get(booking.id);
+    if (was === undefined)
+      problems.push(`${story.title} is booked by the TV itself now (in its own menu): it cannot be added here.`);
+    else if (was !== JSON.stringify(booking))
+      problems.push(`${story.title} is kept only for TVs on an older app: it can be removed, not changed.`);
+  }
+  return problems;
+}
+
+/** The `nth` such weekday (0 Sunday) of a month (1 the first, -1 the last), or null. */
+function nthWeekday(year, month, weekday, nth) {
+  const days = new Date(year, month, 0).getDate();
+  if (nth > 0) {
+    const day = 1 + ((weekday - new Date(year, month - 1, 1).getDay() + 7) % 7) + (nth - 1) * 7;
+    return day <= days ? day : null;
+  }
+  const day = days - ((new Date(year, month - 1, days).getDay() - weekday + 7) % 7) + (nth + 1) * 7;
+  return day >= 1 ? day : null;
+}
+/** Easter Sunday (Western) in a year: [month, day]. */
+function easter(year) {
+  const a = year % 19, b = Math.floor(year / 100), c = year % 100;
+  const d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  return [Math.floor((h + l - 7 * m + 114) / 31), ((h + l - 7 * m + 114) % 31) + 1];
+}
+/** Easter Sunday (Eastern churches) in our calendar: [month, day]. */
+function orthodoxEaster(year) {
+  const a = year % 4, b = year % 7, c = year % 19;
+  const d = (19 * c + 15) % 30, e = (2 * a + 4 * b - d + 34) % 7;
+  const apart = Math.floor(year / 100) - Math.floor(year / 400) - 2;
+  const date = new Date(year, Math.floor((d + e + 114) / 31) - 1, ((d + e + 114) % 31) + 1 + apart);
+  return [date.getMonth() + 1, date.getDate()];
+}
+/** The day Advent's things come out: the first Advent Sunday if before 1 December, else 1 December. */
+function adventStart(year) {
+  const date = new Date(year, 11, 25 - (new Date(year, 11, 25).getDay() || 7) - 21);
+  return date.getMonth() === 10 ? dayOf(date) : `${year}-12-01`;
+}
+/**
+ * A holiday's day in `year` by its rule (the app's src/story/dates.ts, the same rules), or null:
+ * no such day that year, or a rule this hub does not know.
+ */
+export function holidayDay(when, year) {
+  if (!when) return null;
+  const at = (month, day) => (day ? dayOf(new Date(year, month - 1, day)) : null);
+  switch (when.rule) {
+    case 'fixed':
+      return dateOf(`${year}-${String(when.month).padStart(2, '0')}-${String(when.day).padStart(2, '0')}`) ? at(when.month, when.day) : null;
+    case 'weekday':
+      return at(when.month, nthWeekday(year, when.month, when.weekday, when.nth));
+    case 'from': {
+      const first = new Date(year, when.month - 1, when.day);
+      return dayOf(new Date(year, when.month - 1, when.day + ((when.weekday - first.getDay() + 7) % 7)));
+    }
+    case 'easter': {
+      const [month, day] = when.orthodox ? orthodoxEaster(year) : easter(year);
+      return dayOf(new Date(year, month - 1, day + (when.offset ?? 0)));
+    }
+    case 'table': {
+      const day = when.days?.[String(year)];
+      return day && dateOf(day) ? shift(day, when.shift ?? 0) : null;
+    }
+    case 'advent':
+      return adventStart(year);
+    default:
+      return null;
+  }
+}
+
+/**
+ * The holidays the TV books itself, on their usual days between `from` and `to`, as bookings
+ * of their own ({ id: "tv-christmas-2030", story, day, settings: {}, tv: true }): for the
+ * planner's warnings. The TV may have any of them switched off; the planner cannot know.
+ */
+export function tvHolidays(catalogue, from, to) {
+  const list = [];
+  for (const [id, story] of Object.entries(catalogue.stories)) {
+    if (!byTv(story) || !story.when) continue;
+    for (let year = Number(from.slice(0, 4)) - 1; year <= Number(to.slice(0, 4)) + 1; year++) {
+      const day = holidayDay(story.when, year);
+      if (!day) continue;
+      const booking = { id: `tv-${id}-${year}`, story: id, day, settings: {}, tv: true };
+      const { first, last } = span(booking, { ...story, repeat: undefined });
+      if (last >= from && first <= to) list.push(booking);
+    }
+  }
+  return list;
 }

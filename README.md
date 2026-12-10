@@ -4,9 +4,18 @@
 
 A Home Assistant add-on for **Slowfire**, an ambient campfire for your TV by IVAR Studios: a
 low-poly clearing that follows the real time of day, the weather and the seasons. Slowfire works
-on its own with just a place; the hub is what connects it to Home Assistant and lets you plan
-its **stories** (things that play out over several days: the fox folk build something, there is
-a big day, they tidy up).
+on its own with just a place; the hub is what connects it to Home Assistant. With the hub:
+
+- **Home Assistant triggers the fire.** Any automation can play a Slowfire event by name (the
+  `slowfire_show` event), and buttons you pick throw on a log, start a surprise or put the fire
+  out. The weather, snow and frost can come from your own entities.
+- **The TV pairs with the hub**, once, with a code shown on the TV; every TV in the home then
+  shares one fire.
+- **You book gifts:** a birthday or a get well, with their words and numbers, that play out over
+  several days (the fox folk build something, there is a big day, they tidy up).
+
+The TV chooses the holidays itself: from Slowfire 0.41 Advent, Lucia and Christmas are switches
+in its own menu, not bookings in the hub.
 
 | What                 | Value                                                                       |
 | -------------------- | --------------------------------------------------------------------------- |

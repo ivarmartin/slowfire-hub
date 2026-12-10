@@ -219,6 +219,12 @@ input[type='date'] {
   filter: grayscale(1);
   opacity: 0.55;
 }
+/* A holiday kept for older TV apps (the TV books them itself from 0.41): grey, not draggable. */
+.bar.kept {
+  filter: grayscale(1);
+  opacity: 0.4;
+  cursor: pointer;
+}
 .bar .build {
   background: repeating-linear-gradient(135deg, var(--build), var(--build) 8px, transparent 8px, transparent 11px), var(--panel);
   background-color: color-mix(in srgb, var(--build) 55%, var(--panel));

@@ -18,7 +18,7 @@
 // preview's app, left out of backups).
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
-import { clean } from '../web/planner/plan.mjs'; // (shared with the planner page)
+import { clean, heldBack, planFor } from '../web/planner/plan.mjs'; // (shared with the planner page)
 import { ROLES, Unreachable, fits, isEntity } from './bridge.mjs';
 import { KINDS, createFire } from './fire.mjs';
 import { ACTIONS, BUTTON_DOMAINS } from './ha-events.mjs';
@@ -239,6 +239,8 @@ export function createHub({
       const sent = await body(request, 200_000); // a calendar is a few kilobytes
       if (sent === undefined) return json(response, 400, { problems: ['That was not a calendar.'] });
       const { plan, problems } = clean(sent, catalogue);
+      // (holidays are the TV's own now: a booking of one is kept or removed, never added or changed)
+      problems.push(...heldBack(plan, readPlan(), catalogue));
       if (problems.length) return json(response, 400, { problems });
       savePlan(plan);
       log(`calendar saved: ${plan.bookings.length} booking(s)`);
@@ -408,7 +410,9 @@ export function createHub({
         // the updater and kept nowhere else. Never log it.
         updater?.want(app, request.headers['x-slowfire-build-key']); // (fetched in the background if new; this answer does not wait)
       }
-      return json(response, 200, readPlan(), OPEN);
+      // A TV whose app books holidays itself gets the calendar without the ones kept for older
+      // apps; an older app (or one that does not say) gets them as before, so keeps its Christmas.
+      return json(response, 200, planFor(readPlan(), catalogue, app), OPEN);
     }
     if ((path === '/stories.json' || path === '/story-files.json') && method === 'GET') {
       if (!device) return json(response, 401, { problem: 'Pair this TV first.' }, NO_KEY);
