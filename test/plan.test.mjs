@@ -103,3 +103,28 @@ test("a text setting takes its story's max (at most 40); without one, 40", () =>
   // (the birthday's name has no max: 40, as before)
   assert.deepEqual(clean({ bookings: [booking({ settings: { name: 'x'.repeat(40), age: 4 } })] }, catalogue).problems, []);
 });
+
+test('a one-day banner across warns against a birthday across or left on its ground; right does not', () => {
+  const banner = {
+    title: 'Banner',
+    settings: [
+      { key: 'text', label: 'Words', type: 'text', default: '', max: 28 },
+      { key: 'place', label: 'Where', type: 'choice', choices: ['right', 'across'], default: 'right' },
+    ],
+    zone: '{place}',
+    buildDays: 0,
+    revealHour: 10,
+    tidyDays: 0,
+  };
+  const cat = { ...catalogue, stories: { ...catalogue.stories, banner } };
+  const flag = (place) => ({ id: 'flag', story: 'banner', day: '2030-05-11', settings: { text: 'Grattis Alve', place } });
+  const party = (place, day = '2030-05-11') => ({ id: 'kid', story: 'birthday', day, settings: { name: 'Kid', age: 4, place } });
+  const found = (mine, other) => clashes(mine, { bookings: [mine, other] }, cat, '2030-01-01', '2030-12-31').length;
+  assert.equal(found(flag('across'), party('across')), 1);
+  assert.equal(found(flag('across'), party('left')), 1);
+  assert.equal(found(flag('right'), party('across')), 0);
+  // (the birthday's five building days and its tidying day count too; the day after that, no)
+  assert.equal(found(flag('across'), party('left', '2030-05-16')), 1);
+  assert.equal(found(flag('across'), party('left', '2030-05-10')), 1);
+  assert.equal(found(flag('across'), party('left', '2030-05-09')), 0);
+});
