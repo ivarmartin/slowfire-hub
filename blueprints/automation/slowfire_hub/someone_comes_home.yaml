@@ -1,0 +1,43 @@
+# Draft (not released): waits for Martin's yes to the hub's blueprints.
+blueprint:
+  name: "Slowfire: someone comes home, a log on the fire"
+  description: >-
+    When one of these people comes home, every Slowfire TV paired with the Slowfire Hub add-on
+    plays something: a log on the fire by default, or a surprise, water, or a show by its name.
+  domain: automation
+  author: Slowfire
+  source_url: https://github.com/ivarmartin/slowfire-hub/blob/main/blueprints/automation/slowfire_hub/someone_comes_home.yaml
+  input:
+    people:
+      name: People
+      selector:
+        entity:
+          filter:
+            - domain: person
+          multiple: true
+    name:
+      name: What the fire does
+      description: log, surprise, water, or the name of a show.
+      default: log
+      selector:
+        select:
+          options: [log, surprise, water]
+          custom_value: true
+
+mode: queued
+max: 5
+
+triggers:
+  - trigger: state
+    entity_id: !input people
+    to: home
+
+conditions:
+  # (from away, not from Home Assistant starting up)
+  - condition: template
+    value_template: "{{ trigger.from_state is not none and trigger.from_state.state not in ['home', 'unavailable', 'unknown'] }}"
+
+actions:
+  - event: slowfire_show
+    event_data:
+      name: !input name

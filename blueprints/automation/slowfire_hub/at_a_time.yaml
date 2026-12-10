@@ -1,0 +1,59 @@
+# Draft (not released): waits for Martin's yes to the hub's blueprints.
+blueprint:
+  name: "Slowfire: at a time of day, a show"
+  description: >-
+    At a time of day, on the days you pick, every Slowfire TV paired with the Slowfire Hub add-on
+    plays a show by its name, or a log, a surprise or water.
+  domain: automation
+  author: Slowfire
+  source_url: https://github.com/ivarmartin/slowfire-hub/blob/main/blueprints/automation/slowfire_hub/at_a_time.yaml
+  input:
+    time:
+      name: Time
+      default: "19:00:00"
+      selector:
+        time: {}
+    days:
+      name: Days
+      default: [mon, tue, wed, thu, fri, sat, sun]
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Monday
+              value: mon
+            - label: Tuesday
+              value: tue
+            - label: Wednesday
+              value: wed
+            - label: Thursday
+              value: thu
+            - label: Friday
+              value: fri
+            - label: Saturday
+              value: sat
+            - label: Sunday
+              value: sun
+    name:
+      name: What the fire does
+      description: log, surprise, water, or the name of a show.
+      default: surprise
+      selector:
+        select:
+          options: [log, surprise, water]
+          custom_value: true
+
+mode: single
+
+triggers:
+  - trigger: time
+    at: !input time
+
+conditions:
+  - condition: time
+    weekday: !input days
+
+actions:
+  - event: slowfire_show
+    event_data:
+      name: !input name

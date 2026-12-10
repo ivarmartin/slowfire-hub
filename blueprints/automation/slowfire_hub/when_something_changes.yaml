@@ -1,0 +1,66 @@
+# Draft (not released): waits for Martin's yes to the hub's blueprints.
+blueprint:
+  name: "Slowfire: when something changes, the fire answers"
+  description: >-
+    When an entity changes (a door opens, a light goes on, the doorbell rings), every Slowfire TV
+    paired with the Slowfire Hub add-on plays something: a log on the fire, a surprise, water, or
+    a show by its name (such as plane). Leave "To" empty to answer any change.
+  domain: automation
+  author: Slowfire
+  source_url: https://github.com/ivarmartin/slowfire-hub/blob/main/blueprints/automation/slowfire_hub/when_something_changes.yaml
+  input:
+    entity:
+      name: Entity
+      description: What to watch.
+      selector:
+        entity: {}
+    to:
+      name: To
+      description: Only when it changes to this state (for a door, "on"). Empty for any change.
+      default: ""
+      selector:
+        text: {}
+    name:
+      name: What the fire does
+      description: log, surprise, water, or the name of a show.
+      default: surprise
+      selector:
+        select:
+          options: [log, surprise, water]
+          custom_value: true
+    rest:
+      name: Rest
+      description: After answering, wait this long before answering again.
+      default: 60
+      selector:
+        number:
+          min: 0
+          max: 3600
+          unit_of_measurement: s
+          mode: box
+
+mode: single
+max_exceeded: silent
+
+variables:
+  wanted: !input to
+
+triggers:
+  - trigger: state
+    entity_id: !input entity
+
+conditions:
+  # (Home Assistant restarting, or a device dropping off, is not a change worth a show.)
+  - condition: template
+    value_template: >-
+      {{ trigger.from_state is not none and trigger.to_state is not none
+         and trigger.from_state.state not in ['unavailable', 'unknown']
+         and trigger.to_state.state not in ['unavailable', 'unknown']
+         and (wanted == '' or trigger.to_state.state == wanted) }}
+
+actions:
+  - event: slowfire_show
+    event_data:
+      name: !input name
+  - delay:
+      seconds: !input rest

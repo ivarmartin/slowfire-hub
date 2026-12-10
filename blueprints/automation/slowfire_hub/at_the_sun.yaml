@@ -1,0 +1,46 @@
+# Draft (not released): waits for Martin's yes to the hub's blueprints.
+blueprint:
+  name: "Slowfire: at sunset (or sunrise), a show"
+  description: >-
+    Every day at sunset or sunrise (earlier or later if you like), every Slowfire TV paired with
+    the Slowfire Hub add-on plays a show by its name (such as wolf), or a log, a surprise or water.
+  domain: automation
+  author: Slowfire
+  source_url: https://github.com/ivarmartin/slowfire-hub/blob/main/blueprints/automation/slowfire_hub/at_the_sun.yaml
+  input:
+    event:
+      name: When
+      default: sunset
+      selector:
+        select:
+          options:
+            - label: Sunset
+              value: sunset
+            - label: Sunrise
+              value: sunrise
+    offset:
+      name: Earlier or later
+      description: For example -00:30:00 for half an hour before.
+      default: "00:00:00"
+      selector:
+        text: {}
+    name:
+      name: What the fire does
+      description: log, surprise, water, or the name of a show.
+      default: surprise
+      selector:
+        select:
+          options: [log, surprise, water]
+          custom_value: true
+
+mode: single
+
+triggers:
+  - trigger: sun
+    event: !input event
+    offset: !input offset
+
+actions:
+  - event: slowfire_show
+    event_data:
+      name: !input name
