@@ -1,6 +1,6 @@
 # Changelog
 
-## Next: holidays are the TV's
+## 0.6.0
 
 - **Holidays are the TV's own** ("the tv rules all. No booking holidays in ha", Martin, 9 Dec 2026). From Slowfire 0.41 the TV books Advent, Lucia and Christmas itself, from switches in its own menu. The planner no longer offers them in **Add a story**; birthday and get well (the gifts) stay here, for now.
 - Holidays you booked before stay, grey and marked **older TVs only**: a TV on an app before 0.41 still gets them, so updating the hub before the TV loses no Christmas. A TV on 0.41 or newer does not get them. They can be removed, not changed.
