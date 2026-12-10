@@ -1,15 +1,23 @@
-// The calendar: a list of bookings, each one story placed on a day. Plain functions (no files,
-// no network) so they can be tested: checking what the planner sends before it is saved, and
-// the day arithmetic the planner and the server share.
+// Copied from slowfire's src/story/calendar.mjs by `pnpm hub`: change it there, never here.
+// sha256 08c8de09142a751b83d99103ec6c54823e8acdecf5432047aac16efe87335faf (of everything below this line)
+// The calendar's rules: a list of bookings, each one story placed on a day. Plain functions (no
+// files, no network, no page) so they can be tested and shared: the hub's planner and server use
+// them (the hub keeps a copy, web/planner/plan.mjs, which `pnpm hub` writes from this file: change
+// it here, never there), and the TV's own calendar and the Companion app will. Plain JavaScript,
+// as old as the TVs' Chrome 69 runs (no ?. or ??, no flatMap, no Object.fromEntries), so the hub
+// runs it in Node without a build and the TV as it is. Its types: calendar.d.mts.
 //
-// A booking: { id, story, day: "2026-12-11", settings: { … }, off?: true }
-// The same shape the Slowfire app reads (its src/story/plan.ts).
+// A booking: { id, story, day: "2026-12-11", settings: { … }, off?: true }, the same shape the
+// app reads (plan.ts). A story, as the hub's catalogue lists it: { title, buildDays, revealHour,
+// tidyDays, settings: [fields], repeat?, lasts?, zone?, bookedBy?, when? }.
 
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+/** `value`, or `fallback` when it is undefined or null. */
+const or = (value, fallback) => (value === undefined || value === null ? fallback : value);
 
 /** "2026-12-11" as a date at local midnight, or null if it is not a real date. */
 export function dateOf(day) {
-  const match = DAY.exec(String(day ?? ''));
+  const match = DAY.exec(String(or(day, '')));
   if (!match) return null;
   const [year, month, date] = match.slice(1).map(Number);
   const at = new Date(year, month - 1, date);
@@ -36,8 +44,9 @@ export function shift(day, count) {
  */
 export function extraDays(booking, story) {
   if (!story.lasts) return 0;
-  const setting = (story.settings ?? []).find((s) => s.key === story.lasts);
-  const days = Number(booking.settings?.[story.lasts] ?? setting?.default ?? 1);
+  const setting = or(story.settings, []).find((s) => s.key === story.lasts);
+  const given = booking.settings ? booking.settings[story.lasts] : undefined;
+  const days = Number(or(given, or(setting ? setting.default : undefined, 1)));
   return Number.isFinite(days) ? Math.max(0, Math.round(days) - 1) : 0;
 }
 
@@ -69,16 +78,19 @@ export function occurrences(booking, story, from, to) {
 
 /** The ground a booking takes (a zone name), its story's zone with "{setting}" filled in. */
 export function zoneOf(booking, story) {
-  return String(story.zone ?? '').replace(/\{(\w+)\}/g, (_, key) => String(booking.settings?.[key] ?? ''));
+  return String(or(story.zone, '')).replace(/\{(\w+)\}/g, (_, key) =>
+    String(or(booking.settings ? booking.settings[key] : undefined, '')),
+  );
 }
 
 /**
  * The most letters a text setting takes: its story's `max` (the banner's 28, which the TV cuts
  * at too), never more than 40.
  */
-export const textMax = (field) => (Number.isInteger(field.max) && field.max > 0 ? Math.min(40, field.max) : 40);
+export const textMax = (field) =>
+  Number.isInteger(field.max) && field.max > 0 ? Math.min(40, field.max) : 40;
 
-/** Zones that share ground (Slowfire's zones.ts: "across" covers most of "left"). */
+/** Zones that share ground (the app's zones.ts: "across" covers most of "left"). */
 const SHARE = { across: ['left'], left: ['across'] };
 /**
  * Other bookings that want the same ground at the same time as `booking` (any year, for yearly
@@ -92,14 +104,16 @@ export function clashes(booking, plan, catalogue, from, to) {
   const found = [];
   // (the holidays on their usual days, as the TV books them, in place of any booking of them kept
   // for an older app: the TV may have one switched off, but it is safer to warn)
-  const others = [...plan.bookings.filter((b) => !byTv(catalogue.stories[b.story])), ...tvHolidays(catalogue, from, to)];
+  const others = plan.bookings
+    .filter((b) => !byTv(catalogue.stories[b.story]))
+    .concat(tvHolidays(catalogue, from, to));
   for (const other of others) {
     if (other.id === booking.id || other.off) continue;
     const listed = catalogue.stories[other.story];
     if (!listed) continue;
     const theirs = other.tv ? { ...listed, repeat: undefined } : listed;
     const zone = zoneOf(other, theirs);
-    if (zone !== mine && !(SHARE[mine] ?? []).includes(zone)) continue;
+    if (zone !== mine && !or(SHARE[mine], []).includes(zone)) continue;
     for (const a of occurrences(booking, story, from, to)) {
       const one = span({ ...booking, day: a.day }, story);
       for (const b of occurrences(other, theirs, from, to)) {
@@ -130,54 +144,64 @@ export function clean(raw, catalogue) {
   if (list.length > 200) problems.push('More than 200 bookings.');
   const seen = new Set();
   const bookings = [];
-  for (const [index, item] of list.entries()) {
+  list.forEach((item, index) => {
     const where = `Booking ${index + 1}`;
     if (!item || typeof item !== 'object') {
       problems.push(`${where} is not a booking.`);
-      continue;
+      return;
     }
     const id = typeof item.id === 'string' ? item.id.trim() : '';
-    if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(id)) problems.push(`${where}: its id must be lower-case letters, digits and dashes.`);
+    if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(id))
+      problems.push(`${where}: its id must be lower-case letters, digits and dashes.`);
     else if (seen.has(id)) problems.push(`${where}: the id "${id}" is used twice.`);
     seen.add(id);
     const story = catalogue.stories[item.story];
     if (!story) {
       problems.push(`${where}: there is no story called "${item.story}".`);
-      continue;
+      return;
     }
     if (!dateOf(item.day)) problems.push(`${where}: "${item.day}" is not a date like 2026-12-11.`);
     const settings = {};
     for (const field of story.settings) {
-      const given = item.settings ? item.settings[field.key] : undefined;
+      const given = or(item.settings ? item.settings[field.key] : undefined, field.default);
       if (field.type === 'number') {
-        const number = Math.round(Number(given ?? field.default));
+        const number = Math.round(Number(given));
         if (!Number.isFinite(number)) problems.push(`${where}: ${field.label} must be a number.`);
-        settings[field.key] = Math.min(field.max ?? 999, Math.max(field.min ?? 0, Number.isFinite(number) ? number : field.default));
+        settings[field.key] = Math.min(
+          or(field.max, 999),
+          Math.max(or(field.min, 0), Number.isFinite(number) ? number : field.default),
+        );
       } else if (field.type === 'choice') {
         settings[field.key] = field.choices.includes(given) ? given : field.default;
       } else {
-        const text = String(given ?? field.default).trim();
+        const text = String(given).trim();
         const most = textMax(field);
         if (text.length > most) problems.push(`${where}: ${field.label} is longer than ${most} letters.`);
         settings[field.key] = text.slice(0, most);
       }
     }
-    bookings.push({ id, story: item.story, day: item.day, settings, ...(item.off === true ? { off: true } : {}) });
-  }
+    bookings.push({
+      id,
+      story: item.story,
+      day: item.day,
+      settings,
+      ...(item.off === true ? { off: true } : {}),
+    });
+  });
   return { plan: { bookings }, problems };
 }
 
 // ---- Holidays: the TV's own (Martin, 9 Dec 2026: "the tv rules all. No booking holidays in ha") ----
 // From Slowfire 0.41.0 the TV books holidays itself, from toggles in its own menu. The catalogue
-// marks those stories `bookedBy: "tv"` (pnpm hub, from the app's holiday list) with their day
-// each year (`when`). The planner no longer offers them; a booking made before is kept, as it
-// was, for TVs on an older app only (they still need it for Christmas), until a later hub drops it.
+// marks those stories `bookedBy: "tv"` (pnpm hub, from holiday-list.ts) with their day each year
+// (`when`). The hub's planner no longer offers them; a booking made before is kept, as it was,
+// for TVs on an older app only (they still need it for Christmas), until a later hub drops it.
 
 /** The first app that books holidays itself. */
 export const TV_BOOKS_FROM = [0, 41, 0];
 
 /** Is this story one the TV books by itself? */
-export const byTv = (story) => story?.bookedBy === 'tv';
+export const byTv = (story) => Boolean(story) && story.bookedBy === 'tv';
 
 /**
  * Does an app of this version book holidays itself? A version like "0.41.0"; anything else (no
@@ -185,7 +209,7 @@ export const byTv = (story) => story?.bookedBy === 'tv';
  * what it had.
  */
 export function booksHolidays(app) {
-  const match = /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(String(app ?? ''));
+  const match = /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(String(or(app, '')));
   if (!match) return false;
   const [a, b, c] = match.slice(1).map(Number);
   const [x, y, z] = TV_BOOKS_FROM;
@@ -213,7 +237,9 @@ export function heldBack(next, saved, catalogue) {
     if (!byTv(story)) continue;
     const was = before.get(booking.id);
     if (was === undefined)
-      problems.push(`${story.title} is booked by the TV itself now (in its own menu): it cannot be added here.`);
+      problems.push(
+        `${story.title} is booked by the TV itself now (in its own menu): it cannot be added here.`,
+      );
     else if (was !== JSON.stringify(booking))
       problems.push(`${story.title} is kept only for TVs on an older app: it can be removed, not changed.`);
   }
@@ -232,16 +258,27 @@ function nthWeekday(year, month, weekday, nth) {
 }
 /** Easter Sunday (Western) in a year: [month, day]. */
 function easter(year) {
-  const a = year % 19, b = Math.floor(year / 100), c = year % 100;
-  const d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
-  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
-  const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const a = year % 19,
+    b = Math.floor(year / 100),
+    c = year % 100;
+  const d = Math.floor(b / 4),
+    e = b % 4,
+    f = Math.floor((b + 8) / 25),
+    g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30,
+    i = Math.floor(c / 4),
+    k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7,
+    m = Math.floor((a + 11 * h + 22 * l) / 451);
   return [Math.floor((h + l - 7 * m + 114) / 31), ((h + l - 7 * m + 114) % 31) + 1];
 }
 /** Easter Sunday (Eastern churches) in our calendar: [month, day]. */
 function orthodoxEaster(year) {
-  const a = year % 4, b = year % 7, c = year % 19;
-  const d = (19 * c + 15) % 30, e = (2 * a + 4 * b - d + 34) % 7;
+  const a = year % 4,
+    b = year % 7,
+    c = year % 19;
+  const d = (19 * c + 15) % 30,
+    e = (2 * a + 4 * b - d + 34) % 7;
   const apart = Math.floor(year / 100) - Math.floor(year / 400) - 2;
   const date = new Date(year, Math.floor((d + e + 114) / 31) - 1, ((d + e + 114) % 31) + 1 + apart);
   return [date.getMonth() + 1, date.getDate()];
@@ -252,15 +289,17 @@ function adventStart(year) {
   return date.getMonth() === 10 ? dayOf(date) : `${year}-12-01`;
 }
 /**
- * A holiday's day in `year` by its rule (the app's src/story/dates.ts, the same rules), or null:
- * no such day that year, or a rule this hub does not know.
+ * A holiday's day in `year` by its rule (dates.ts's dayOfRule, the same rules; a test holds them
+ * alike), or null: no such day that year, or a rule this copy does not know.
  */
 export function holidayDay(when, year) {
   if (!when) return null;
   const at = (month, day) => (day ? dayOf(new Date(year, month - 1, day)) : null);
   switch (when.rule) {
     case 'fixed':
-      return dateOf(`${year}-${String(when.month).padStart(2, '0')}-${String(when.day).padStart(2, '0')}`) ? at(when.month, when.day) : null;
+      return dateOf(`${year}-${String(when.month).padStart(2, '0')}-${String(when.day).padStart(2, '0')}`)
+        ? at(when.month, when.day)
+        : null;
     case 'weekday':
       return at(when.month, nthWeekday(year, when.month, when.weekday, when.nth));
     case 'from': {
@@ -269,11 +308,11 @@ export function holidayDay(when, year) {
     }
     case 'easter': {
       const [month, day] = when.orthodox ? orthodoxEaster(year) : easter(year);
-      return dayOf(new Date(year, month - 1, day + (when.offset ?? 0)));
+      return dayOf(new Date(year, month - 1, day + or(when.offset, 0)));
     }
     case 'table': {
-      const day = when.days?.[String(year)];
-      return day && dateOf(day) ? shift(day, when.shift ?? 0) : null;
+      const day = when.days ? when.days[String(year)] : undefined;
+      return day && dateOf(day) ? shift(day, or(when.shift, 0)) : null;
     }
     case 'advent':
       return adventStart(year);
@@ -289,7 +328,8 @@ export function holidayDay(when, year) {
  */
 export function tvHolidays(catalogue, from, to) {
   const list = [];
-  for (const [id, story] of Object.entries(catalogue.stories)) {
+  for (const id of Object.keys(catalogue.stories)) {
+    const story = catalogue.stories[id];
     if (!byTv(story) || !story.when) continue;
     for (let year = Number(from.slice(0, 4)) - 1; year <= Number(to.slice(0, 4)) + 1; year++) {
       const day = holidayDay(story.when, year);
