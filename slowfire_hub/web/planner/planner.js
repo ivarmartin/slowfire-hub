@@ -3,7 +3,7 @@
 // Every change is saved at once to the hub (api/plan), where the TV reads it within a minute.
 // No packages: plain browser code. plan.mjs (the day arithmetic and the checks) is shared with
 // the server.
-import { byTv, clashes, dateOf, dayOf, extraDays, occurrences, shift, span, underWay, zoneOf } from './plan.mjs';
+import { byTv, clashes, dateOf, dayOf, extraDays, occurrences, shift, span, textMax, underWay, zoneOf } from './plan.mjs';
 
 const $ = (id) => document.getElementById(id);
 const COLUMN = 42; // px per day (planner.css: --col)
@@ -345,7 +345,7 @@ function drawDetails() {
         value: booking.settings[setting.key] ?? setting.default,
       });
       if (setting.type === 'number') Object.assign(input, { min: setting.min ?? 0, max: setting.max ?? 999 });
-      else input.maxLength = 40;
+      else input.maxLength = textMax(setting);
     }
     input.addEventListener('change', () => {
       booking.settings[setting.key] = setting.type === 'number' ? Number(input.value) : input.value;

@@ -83,3 +83,23 @@ test('a story as long as its booking says (lasts): its span grows with the days'
   assert.equal(extraDays({ day: '2026-12-08', settings: {} }, story), 2, 'the default when not set');
   assert.equal(extraDays({ day: '2026-12-08', settings: { days: 5 } }, { buildDays: 5, tidyDays: 1 }), 0);
 });
+
+test("a text setting takes its story's max (at most 40); without one, 40", () => {
+  const banner = {
+    title: 'Banner',
+    settings: [{ key: 'text', label: 'Words', type: 'text', default: '', max: 28 }],
+    zone: 'right',
+    buildDays: 0,
+    revealHour: 7,
+    tidyDays: 0,
+  };
+  const withBanner = { ...catalogue, stories: { ...catalogue.stories, banner } };
+  const book = (text) => clean({ bookings: [{ id: 'b', story: 'banner', day: '2030-12-13', settings: { text } }] }, withBanner);
+  assert.deepEqual(book('Grattis Alve!').problems, []);
+  assert.equal(book('x'.repeat(28)).plan.bookings[0].settings.text.length, 28);
+  assert.match(book('x'.repeat(29)).problems.join(' '), /longer than 28 letters/);
+  const wide = { ...withBanner, stories: { banner: { ...banner, settings: [{ ...banner.settings[0], max: 99 }] } } };
+  assert.match(clean({ bookings: [{ id: 'b', story: 'banner', day: '2030-12-13', settings: { text: 'x'.repeat(41) } }] }, wide).problems.join(' '), /longer than 40 letters/);
+  // (the birthday's name has no max: 40, as before)
+  assert.deepEqual(clean({ bookings: [booking({ settings: { name: 'x'.repeat(40), age: 4 } })] }, catalogue).problems, []);
+});

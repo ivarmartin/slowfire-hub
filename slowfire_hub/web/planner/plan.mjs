@@ -72,6 +72,12 @@ export function zoneOf(booking, story) {
   return String(story.zone ?? '').replace(/\{(\w+)\}/g, (_, key) => String(booking.settings?.[key] ?? ''));
 }
 
+/**
+ * The most letters a text setting takes: its story's `max` (the banner's 28, which the TV cuts
+ * at too), never more than 40.
+ */
+export const textMax = (field) => (Number.isInteger(field.max) && field.max > 0 ? Math.min(40, field.max) : 40);
+
 /** Zones that share ground (Slowfire's zones.ts: "across" covers most of "left"). */
 const SHARE = { across: ['left'], left: ['across'] };
 /**
@@ -151,8 +157,9 @@ export function clean(raw, catalogue) {
         settings[field.key] = field.choices.includes(given) ? given : field.default;
       } else {
         const text = String(given ?? field.default).trim();
-        if (text.length > 40) problems.push(`${where}: ${field.label} is longer than 40 letters.`);
-        settings[field.key] = text.slice(0, 40);
+        const most = textMax(field);
+        if (text.length > most) problems.push(`${where}: ${field.label} is longer than ${most} letters.`);
+        settings[field.key] = text.slice(0, most);
       }
     }
     bookings.push({ id, story: item.story, day: item.day, settings, ...(item.off === true ? { off: true } : {}) });
