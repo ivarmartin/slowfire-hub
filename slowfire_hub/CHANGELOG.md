@@ -1,5 +1,9 @@
 # Changelog
 
+## Next
+
+- Docs: which machines the add-on runs on (64-bit: `aarch64`, `amd64`).
+
 ## 0.6.0
 
 - **Holidays are the TV's own** ("the tv rules all. No booking holidays in ha", Martin, 9 Dec 2026). From Slowfire 0.41 the TV books Advent, Lucia and Christmas itself, from switches in its own menu. The planner no longer offers them in **Add a story**; birthday and get well (the gifts) stay here, for now.
