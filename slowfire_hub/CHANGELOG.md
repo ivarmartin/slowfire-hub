@@ -6,6 +6,7 @@
 - Holidays you booked before stay, grey and marked **older TVs only**: a TV on an app before 0.41 still gets them, so updating the hub before the TV loses no Christmas. A TV on 0.41 or newer does not get them. They can be removed, not changed.
 - The planner still warns when a gift would stand where a holiday builds (the Christmas tree's ground, say), from the holiday's usual days.
 - Story files: Advent star comes out on the first Advent Sunday (or 1 December, if that is first) and goes on 6 January; the holiday files say their day (`when`), which older apps pass over.
+- Docs: **Moving from Home Assistant's own fire** shows how each old Campfire automation becomes a `slowfire_show` event (log, water, a button's surprise), and when to delete the old helpers.
 - **The new Slowfire mark:** the add-on's icon is the Slowfire campfire, and its logo is the campfire with the Slowfire name. The planner page has the campfire as its tab icon.
 
 ## 0.5.10
