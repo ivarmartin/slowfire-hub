@@ -28,12 +28,14 @@ const lucia = { id: 'lucia-2025', story: 'lucia', day: '2025-12-13', settings: {
 const birthday = { id: 'kid', story: 'birthday', day: '2030-05-11', settings: { name: 'Kid', age: 4 } };
 const saved = { bookings: [christmas, lucia, birthday] };
 
-test('the catalogue marks Advent star, Christmas and Lucia as the TV\'s, with their days; gifts stay the hub\'s', () => {
-  const tv = Object.keys(catalogue.stories).filter((id) => byTv(catalogue.stories[id])).sort();
-  assert.deepEqual(tv, ['advent-star', 'christmas', 'lucia']);
+test('the catalogue marks the holidays as the TV\'s, each with its day; the gifts stay the hub\'s', () => {
+  const ids = Object.keys(catalogue.stories);
+  const tv = ids.filter((id) => byTv(catalogue.stories[id]));
+  for (const id of ['advent-star', 'christmas', 'lucia']) assert.ok(tv.includes(id), `${id} is the TV's`);
   for (const id of tv) assert.ok(catalogue.stories[id].when, `${id} has its day`);
-  assert.equal(byTv(catalogue.stories.birthday), false);
-  assert.equal(byTv(catalogue.stories['get-well']), false);
+  // (everything else is a gift the planner books: no story is left without an owner)
+  assert.deepEqual(ids.filter((id) => !byTv(catalogue.stories[id])).sort(), ['banner', 'birthday', 'get-well']);
+  for (const id of tv) assert.notEqual(holidayDay(catalogue.stories[id].when, 2030), null, `${id} has a day in 2030`);
 });
 
 test('which apps book holidays themselves: 0.41.0 and newer; no version or a strange one is an older app', () => {

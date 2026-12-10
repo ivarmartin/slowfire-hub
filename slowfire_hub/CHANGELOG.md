@@ -1,7 +1,10 @@
 # Changelog
 
-## Next
+## 0.6.1
 
+- **Festive banner** (new gift): a one-day banner with your own words (up to 28 letters), on the right or across. The foxes put it up in the morning and take it down in the evening of the booked day. The planner warns if it would stand where a birthday or get well is.
+- **Birthday:** the new party (three kits, dances, meals, presents, a song, slices of cake). A TV whose app does not have it yet keeps the birthday it has.
+- The TV's own holidays now also include Easter, Walpurgis Night, Midsummer, the crayfish party, Fourth of July, Halloween, New Year and Lunar New Year (switched on in the TV's menu; the planner warns when a gift would stand on their ground).
 - A story can set the most letters a text setting takes (`max`, at most 40): the festive banner takes 28, as the TV shows.
 - Docs: which machines the add-on runs on (64-bit: `aarch64`, `amd64`).
 

@@ -128,3 +128,20 @@ test('a one-day banner across warns against a birthday across or left on its gro
   assert.equal(found(flag('across'), party('left', '2030-05-10')), 1);
   assert.equal(found(flag('across'), party('left', '2030-05-09')), 0);
 });
+
+test('the real banner (stories/banner.json): one day, 28 letters, right or across; across warns against a birthday', () => {
+  const banner = catalogue.stories.banner;
+  assert.equal(banner.repeat, undefined);
+  assert.deepEqual(span({ day: '2030-05-11', settings: {} }, banner), { first: '2030-05-11', last: '2030-05-11' });
+  const text = banner.settings.find((s) => s.key === 'text');
+  assert.equal(text.max, 28);
+  assert.deepEqual(banner.settings.find((s) => s.key === 'place').choices, ['right', 'across']);
+  const flag = (place, text = 'Grattis Alve') => ({ id: 'flag', story: 'banner', day: '2030-05-11', settings: { text, place } });
+  assert.deepEqual(clean({ bookings: [flag('across')] }, catalogue).problems, []);
+  assert.match(clean({ bookings: [flag('across', 'x'.repeat(29))] }, catalogue).problems.join(' '), /longer than 28 letters/);
+  const party = (place) => ({ id: 'kid', story: 'birthday', day: '2030-05-11', settings: { name: 'Kid', age: 4, place } });
+  const found = (mine, other) => clashes(mine, { bookings: [mine, other] }, catalogue, '2030-01-01', '2030-12-31').length;
+  assert.equal(found(flag('across'), party('across')), 1);
+  assert.equal(found(flag('across'), party('left')), 1);
+  assert.equal(found(flag('right'), party('across')), 0);
+});

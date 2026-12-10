@@ -3,7 +3,7 @@
   "stories": {
     "advent-star": {
       "title": "Advent star",
-      "summary": "A paper Advent star hangs from a pine branch at the forest's edge from the first Advent Sunday (or the first of December, if that comes first) to Twelfth Night, glowing warm after dark. On each Advent Sunday before Christmas Eve two foxes carry a small table to the fire in the afternoon and set out the candlestick, a pot of glogg, mugs and a basket of saffron buns; at four they light one candle more than the Sunday before, and the foxes and kits gather round until evening. Every year.",
+      "summary": "A paper Advent star hangs on a string from the skirt of a big spruce at the forest's edge from the first Advent Sunday (or the first of December, if that comes first) to Twelfth Night, glowing warm after dark. On each Advent Sunday before Christmas Eve two foxes carry a small table to the fire in the afternoon and set out the candlestick, a pot of glogg, mugs and a basket of saffron buns; at four they light one candle more than the Sunday before, and the foxes and kits gather round until evening. Every year.",
       "buildDays": 0,
       "revealHour": 0,
       "tidyDays": 36,
@@ -18,9 +18,37 @@
         "rule": "advent"
       }
     },
+    "banner": {
+      "title": "Festive banner",
+      "summary": "A banner with your own words for one day, right of the fire or across the meadow: early in the morning two foxes carry in two poles, raise them, string bunting between them and hang the banner, with balloons at the poles' feet and a lantern on each pole for the dark. It stays up all day, and in the evening they take it all down and carry it away.",
+      "buildDays": 0,
+      "revealHour": 10,
+      "tidyDays": 0,
+      "settings": [
+        {
+          "key": "text",
+          "label": "Words on the banner (your own, up to 28 letters)",
+          "type": "text",
+          "default": "",
+          "max": 28
+        },
+        {
+          "key": "place",
+          "label": "Where it stands",
+          "type": "choice",
+          "choices": [
+            "right",
+            "across"
+          ],
+          "default": "right"
+        }
+      ],
+      "zone": "{place}",
+      "file": true
+    },
     "birthday": {
       "title": "Birthday",
-      "summary": "The foxes build for days: supplies, two poles, a table and benches, flags and lanterns. On the day: a banner with the name, a cake with candles, balloons, and a party. The day after they tidy up. Every year on the same date; the age counts up by itself.",
+      "summary": "The foxes build for days: supplies, two poles, a table and benches, flags and lanterns. On the day: a banner with the name, a cake with candles, balloons, and a party all day: foxes and kits come and go, dance, play and sit down to eat, the cake in the afternoon. The day after they tidy up. Every year on the same date; the age counts up by itself.",
       "buildDays": 5,
       "revealHour": 6,
       "tidyDays": 1,
@@ -72,6 +100,56 @@
         "day": 24
       }
     },
+    "crayfish-party": {
+      "title": "Crayfish party",
+      "summary": "On the second Saturday of August the foxes set a long table across the meadow in the afternoon and hang a line of smiling paper moons over it. From the evening they sit there in paper party hats over platters of red crayfish with dill, bread and cheese pie, now and then raising their glasses and dancing, the three kits with them; the moon lanterns glow as it grows dark. Everything is cleared away the next morning. Every year.",
+      "buildDays": 0,
+      "revealHour": 18,
+      "tidyDays": 1,
+      "settings": [],
+      "repeat": "yearly",
+      "zone": "across",
+      "file": true,
+      "bookedBy": "tv",
+      "when": {
+        "rule": "weekday",
+        "month": 8,
+        "weekday": 6,
+        "nth": 2
+      }
+    },
+    "easter": {
+      "title": "Easter",
+      "summary": "In the week before Easter the foxes set a big clay pot of birch twigs at the left of the meadow and tie coloured feathers and painted eggs on them, a few each day; on Saturday a table goes up beside it. On Easter Sunday the table is laid with painted eggs in egg cups, a bowl of more and a little vase of feathered twigs, and the folk eat there in their best clothes from morning to late afternoon, now and then dancing. Painted eggs lie hidden about the meadow, and the three kits hunt for them, off from beside the table one by one and back again. Everything is cleared away on Easter Monday. Every year.",
+      "buildDays": 7,
+      "revealHour": 9,
+      "tidyDays": 1,
+      "settings": [],
+      "repeat": "yearly",
+      "zone": "across",
+      "file": true,
+      "bookedBy": "tv",
+      "when": {
+        "rule": "easter"
+      }
+    },
+    "fourth-of-july": {
+      "title": "Fourth of July",
+      "summary": "On the Fourth of July the foxes set a picnic table across the meadow in the morning and hang red, white and blue pennants over it. From noon the folk picnic there in summer clothes over watermelon, corn and lemonade, the three kits with them, now and then dancing. As it grows dark the kits wave sparklers, and fireworks go up over the treeline for the best part of an hour, from about a quarter past ten. Cleared away the next morning. Every year.",
+      "buildDays": 0,
+      "revealHour": 12,
+      "tidyDays": 1,
+      "settings": [],
+      "repeat": "yearly",
+      "zone": "across",
+      "file": true,
+      "bookedBy": "tv",
+      "when": {
+        "rule": "fixed",
+        "month": 7,
+        "day": 4
+      }
+    },
     "get-well": {
       "title": "Get well",
       "summary": "For someone who is ill: the foxes put up a small hospital tent with a green cross and hang a banner with your own words. A doctor and a nurse take turns keeping watch over the patient for as many days as you choose, reading the chart, looking in at the tent and warming at the fire; others come by with baskets and gifts. On the last afternoon the patient sits up and they cheer, and then it is all taken down.",
@@ -98,6 +176,23 @@
       "zone": "right",
       "file": true
     },
+    "halloween": {
+      "title": "Halloween",
+      "summary": "Over the five days before the 31st of October the foxes set out carved pumpkins on the left of the meadow, a few more each day, with hay bales, corn sheaves, two friendly scarecrows and a line of paper bats and paper lanterns between two poles. Every evening the candles in the carved pumpkins glow. On the 31st, from the afternoon until dusk, the three kits come by now and then, two dressed as ghosts and one as a pumpkin, with baskets, and stay a while among the pumpkins; after dark a few grown-ups gather there until late. Cleared away the day after. Every year.",
+      "buildDays": 5,
+      "revealHour": 14,
+      "tidyDays": 1,
+      "settings": [],
+      "repeat": "yearly",
+      "zone": "across",
+      "file": true,
+      "bookedBy": "tv",
+      "when": {
+        "rule": "fixed",
+        "month": 10,
+        "day": 31
+      }
+    },
     "lucia": {
       "title": "Lucia",
       "summary": "On the evening before (after the birthday's tidying is done), foxes set out lanterns along a path across the front of the meadow. From dawn on the 13th a silent procession walks back and forth through the forest in the dark, near and far: Lucia with her crown of candles, three maids with candles, two tomtenissar in green with red trousers, carrying stars. Now and then it comes along the lanterns and gathers round the fire for five minutes, then walks on. The lanterns are cleared by noon. Every year.",
@@ -113,6 +208,89 @@
         "rule": "fixed",
         "month": 12,
         "day": 13
+      }
+    },
+    "lunar-new-year": {
+      "title": "Lunar New Year",
+      "summary": "Over the five days before the new year the foxes put up poles across the meadow and hang red paper lanterns on lines between them, one by one, with strands of red firecrackers on the poles and two lanterns in the spruce at the forest's edge; then a table with a red cloth. After dark the lanterns glow. On the day the table is laid with steamers of dumplings and plates of oranges, and the folk gather round it from mid-morning until late. The lanterns stay up, glowing every night, for the two weeks that follow, until the morning after the lantern night. Every year.",
+      "buildDays": 5,
+      "revealHour": 10,
+      "tidyDays": 15,
+      "settings": [],
+      "repeat": "yearly",
+      "zone": "across",
+      "file": true,
+      "bookedBy": "tv",
+      "when": {
+        "rule": "table",
+        "days": {
+          "2027": "2027-02-06",
+          "2028": "2028-01-26",
+          "2029": "2029-02-13",
+          "2030": "2030-02-03",
+          "2031": "2031-01-23",
+          "2032": "2032-02-11",
+          "2033": "2033-01-31",
+          "2034": "2034-02-19",
+          "2035": "2035-02-08",
+          "2036": "2036-01-28",
+          "2037": "2037-02-15",
+          "2038": "2038-02-04",
+          "2039": "2039-01-24",
+          "2040": "2040-02-12"
+        }
+      }
+    },
+    "midsummer": {
+      "title": "Midsummer",
+      "summary": "In the days before Midsummer Eve the foxes lay a tall pole in the meadow and wind it with green leaves and flowers, with a hoop hanging from each end of its crossbar, and set a table beside it. When it is dressed they raise it. At noon on Midsummer Eve the folk, in their best clothes and crowns of flowers, eat strawberries and new potatoes at the table, while the others, the three kits among them, dance in a ring round the pole all afternoon and into the light evening. The pole and the table are taken away two days later. Every year, on the Friday between 19 and 25 June.",
+      "buildDays": 2,
+      "revealHour": 12,
+      "tidyDays": 2,
+      "settings": [],
+      "repeat": "yearly",
+      "zone": "right",
+      "file": true,
+      "bookedBy": "tv",
+      "when": {
+        "rule": "from",
+        "month": 6,
+        "day": 19,
+        "weekday": 5
+      }
+    },
+    "new-year": {
+      "title": "New Year",
+      "summary": "On 31 December the foxes set a table in the meadow and hang a line of pennants and a line of paper lanterns over it. From six in the evening they sit there in party hats, eating and now and then dancing, the lanterns glowing. A quarter to midnight they get up and stand with sparklers, looking at the sky; a few eager rockets go up, and at midnight the sky over the treeline is full of fireworks for a good ten minutes, thinning out over the half hour after. On 1 January, late in the morning, everything is cleared away. Every year.",
+      "buildDays": 0,
+      "revealHour": 18,
+      "tidyDays": 1,
+      "settings": [],
+      "repeat": "yearly",
+      "zone": "across",
+      "file": true,
+      "bookedBy": "tv",
+      "when": {
+        "rule": "fixed",
+        "month": 12,
+        "day": 31
+      }
+    },
+    "valborg": {
+      "title": "Walpurgis Night",
+      "summary": "On the last day of April the foxes carry branches and logs to the left of the meadow all day and pile them into a great heap. When the show starts in the evening the bonfire is lit: it burns high for the first hour and slowly lower, the folk standing round it warming their paws and the three kits close by. Late at night only embers are left, and the black ashes are raked away the next morning. Every year.",
+      "buildDays": 0,
+      "revealHour": 20,
+      "tidyDays": 1,
+      "settings": [],
+      "repeat": "yearly",
+      "zone": "left",
+      "file": true,
+      "bookedBy": "tv",
+      "when": {
+        "rule": "fixed",
+        "month": 4,
+        "day": 30
       }
     }
   }
