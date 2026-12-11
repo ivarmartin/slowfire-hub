@@ -40,6 +40,9 @@ later), Home Assistant's buttons and the `slowfire_show` event, and the weather.
   hub clears them away by itself.
 - The planner still warns when a gift would stand on a holiday's ground, from the holiday's usual
   days. It cannot know whether the TV has that holiday switched on.
+- A holiday held as **coming** on the TV (until someone who keeps it has seen it: Hanukkah,
+  Sukkot, Ramadan, Eid al-Fitr and Diwali, for now) is booked by nobody, and the planner warns no
+  gift off its ground.
 
 ## Moving a story that has started
 

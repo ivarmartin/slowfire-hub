@@ -1,5 +1,5 @@
 // Copied from slowfire's src/story/calendar.mjs by `pnpm hub`: change it there, never here.
-// sha256 23c991e7ec2b8661aae17f84a6cb0a98c66c407741a61123034107394a4fa877 (of everything below this line)
+// sha256 5fa3a33c40c696a5e64918f2ab49411a248810d0d2c97c95d159e34112a65633 (of everything below this line)
 // The calendar's rules: a list of bookings, each one story placed on a day. Plain functions (no
 // files, no network, no page) so they can be tested and shared: the hub's planner and server use
 // them (the hub keeps a copy, web/planner/plan.mjs, which `pnpm hub` writes from this file: change
@@ -186,8 +186,8 @@ export function catalogueOf(file) {
 
 /**
  * The catalogue of these story files, with the holidays the TV books itself marked
- * (`bookedBy: "tv"`, and their day each year, `when`) from the TV's holiday list
- * (holiday-list.ts: [{ id, story, when }]). `base` is any catalogue to start from.
+ * (`bookedBy: "tv"`, and their day each year, `when`; `held: true` for one held back until its
+ * review) from the TV's holiday list (holiday-list.ts: [{ id, story, when, held }]). `base` is any catalogue to start from.
  */
 export function catalogueFrom(files, holidays, base) {
   const stories = {};
@@ -197,7 +197,13 @@ export function catalogueFrom(files, holidays, base) {
   for (const holiday of holidays) {
     const story = stories[holiday.id];
     if (!holiday.story || !story) continue;
-    stories[holiday.id] = { ...story, bookedBy: 'tv', ...(holiday.when ? { when: holiday.when } : {}) };
+    stories[holiday.id] = {
+      ...story,
+      bookedBy: 'tv',
+      ...(holiday.when ? { when: holiday.when } : {}),
+      // (held back until someone who keeps it has seen it: shown as coming, booked by nobody)
+      ...(holiday.held ? { held: true } : {}),
+    };
   }
   return { ...(base || {}), stories };
 }
@@ -447,7 +453,8 @@ export function tvHolidays(catalogue, from, to) {
   const list = [];
   for (const id of Object.keys(catalogue.stories)) {
     const story = catalogue.stories[id];
-    if (!byTv(story) || !story.when) continue;
+    // (not one held back until its review: no TV shows it, so it is in nobody's way)
+    if (!byTv(story) || !story.when || story.held) continue;
     for (let year = Number(from.slice(0, 4)) - 1; year <= Number(to.slice(0, 4)) + 1; year++) {
       const day = holidayDay(story.when, year);
       if (!day) continue;

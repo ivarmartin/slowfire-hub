@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0
+
+- **Text the banner can draw:** names and banner words with emoji, other symbols or unseen signs are not saved; the planner says which signs ("has signs the banner cannot draw: 🎉"), in the same words as the TV and the phone. Line breaks and runs of spaces become one space. Length is counted in letters as they show, so an emoji is never cut in half.
+- A calendar saved before is still read: an old text is cleaned as it is read, every booking is kept, and the planner can save it again.
+- **More of the TV's holidays:** Thanksgiving and Lantern night (the 15th day of Lunar New Year). Hanukkah, Sukkot, Ramadan, Eid al-Fitr and Diwali come too, but are held as **coming** on the TV until someone who keeps each has seen it; the planner warns no gift off their ground meanwhile. As before, the TV books all holidays itself; the planner does not offer them.
+- The planner's calendar rules are now one module shared with the TV app (and the phone app to come), so they accept and refuse the same calendar.
+
 ## 0.6.1
 
 - **Festive banner** (new gift): a one-day banner with your own words (up to 28 letters), on the right or across. The foxes put it up in the morning and take it down in the evening of the booked day. The planner warns if it would stand where a birthday or get well is.

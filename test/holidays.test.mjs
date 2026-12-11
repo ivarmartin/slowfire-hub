@@ -155,3 +155,29 @@ test('the planner: a holiday cannot be added or changed, but can be removed; gif
   assert.equal(removed.status, 200);
   assert.deepEqual(ids(await h.tv('/plan.json?app=0.40.1', { key: h.key })), ['kid']);
 });
+
+// Held until reviewed (Martin, 11 Dec 2026: "Show as 'coming' until reviewed"): the TV shows
+// these five as coming and books them for nobody; the hub neither offers them nor warns by them.
+const HELD = ['hanukkah', 'sukkot', 'ramadan', 'eid-al-fitr', 'diwali'];
+
+test('the five holidays held until reviewed: marked held, the TV\'s own, and in no gift\'s way', () => {
+  for (const id of HELD) {
+    assert.equal(catalogue.stories[id].held, true, id);
+    assert.ok(byTv(catalogue.stories[id]), id);
+  }
+  for (const id of ['christmas', 'thanksgiving', 'lantern-night']) assert.equal(catalogue.stories[id].held, undefined, id);
+  const shown = new Set(tvHolidays(catalogue, '2027-01-01', '2028-12-31').map((b) => b.story));
+  for (const id of HELD) assert.ok(!shown.has(id), id);
+  assert.ok(shown.has('christmas'));
+});
+
+test('the planner cannot book a held holiday', async () => {
+  const h = await hub();
+  for (const id of HELD) {
+    const day = holidayDay(catalogue.stories[id].when, 2027);
+    const add = await h.admin('/api/plan', { method: 'PUT', body: { bookings: [...saved.bookings, { id, story: id, day, settings: {} }] } });
+    assert.equal(add.status, 400, id);
+    assert.match(add.json.problems.join(' '), /booked by the TV itself/, id);
+  }
+  assert.deepEqual(ids(await h.admin('/api/plan')), ['christmas-2025', 'lucia-2025', 'kid'], 'nothing saved');
+});
