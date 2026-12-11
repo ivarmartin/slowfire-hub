@@ -76,6 +76,7 @@ const hub = createHub({
     return events;
   },
 });
+hub.weather.start(); // (reads Home Assistant only while a TV asks, or keeps a ground log)
 createServer(hub.planner).listen(PLANNER_PORT, () => console.log(`Slowfire Hub ${version}. Planner on port ${PLANNER_PORT}`));
 createServer(hub.feed).listen(FEED_PORT, () => console.log(`Feed for TVs on port ${FEED_PORT}`));
 

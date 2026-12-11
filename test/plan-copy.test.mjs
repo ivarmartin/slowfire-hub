@@ -16,3 +16,13 @@ test("the calendar's rules are slowfire's, as copied, unchanged", () => {
   assert.ok(hash, 'the second line gives the sha256 of the rest');
   assert.equal(createHash('sha256').update(rest.join('\n')).digest('hex'), hash, 'plan.mjs was changed here: change src/story/calendar.mjs in slowfire and run pnpm hub');
 });
+
+// The ground's rules (server/ground.mjs) likewise: slowfire's src/ground.ts, types stripped.
+test("the ground's rules are slowfire's, as copied, unchanged", () => {
+  const text = readFileSync(new URL('../slowfire_hub/server/ground.mjs', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const [from, sum, ...rest] = text.split('\n');
+  assert.equal(from, "// Copied from slowfire's src/ground.ts (types stripped) by `pnpm hub`: change it there, never here.");
+  const hash = /^\/\/ sha256 ([0-9a-f]{64}) \(of everything below this line\)$/.exec(sum)?.[1];
+  assert.ok(hash, 'the second line gives the sha256 of the rest');
+  assert.equal(createHash('sha256').update(rest.join('\n')).digest('hex'), hash, 'ground.mjs was changed here: change src/ground.ts in slowfire and run pnpm hub');
+});

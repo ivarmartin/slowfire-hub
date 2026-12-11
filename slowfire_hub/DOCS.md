@@ -104,14 +104,44 @@ With it the hub:
   change, and ignores all but your buttons);
 - **reads**, for paired TVs, the entities you pick under **Home Assistant**: the weather, snow on
   the ground and frost. All three are optional: without them the TVs use their own weather and
-  estimates.
+  estimates;
+- **reads the weather's hourly forecast** (the `weather.get_forecasts` action, which only reads)
+  and, once when it starts its ground log, the recorder's history of that weather entity (see
+  **Home Assistant weather on the TV**).
 
-It never changes anything in Home Assistant and calls no services. Its token stays in the add-on:
+It never changes anything in Home Assistant. Its token stays in the add-on:
 it is never written to the log and never sent to a TV. Nothing else in Home Assistant can be
 reached from a TV.
 
 If the add-on's **Log** says Home Assistant refused to tell the hub about `slowfire_show`,
 automations cannot reach the fire, but buttons still can.
+
+## Home Assistant weather on the TV
+
+From Slowfire 0.44 each TV has a **Weather** page (Settings, Weather) with two choices:
+**Slowfire Weather** (our own forecast for the TV's place) and **Home Assistant weather** (this
+hub's). **Every TV starts on Slowfire Weather after that update, also one that used your
+Home Assistant weather before.** To keep using your own weather, snow and frost: after
+updating the TV app, open **Settings, Weather** on each TV and choose **Home Assistant
+weather**.
+
+With Home Assistant weather chosen:
+
+- The TV's sky follows the weather entity picked under **Home Assistant** (or, with none picked,
+  the first weather entity that gives an hourly forecast). Units are turned for the TV: °F,
+  km/h and inches work as well as °C, m/s and mm.
+- The hub keeps its own **ground log** (snow lying, frost, the stream's ice), hour by hour, also
+  while every TV is off, with the same rules as the TV. It is kept while a TV has asked for it in
+  the last 7 days, in `ground.json`.
+- When the log starts, the hub fills it from the last 7 days of Home Assistant's history of
+  that weather entity (as much as the recorder keeps): frost and ice are right at once. **Snow
+  starts at 0**, as the history does not say how much fell: snow lying on the TV from before
+  goes within the hour, and builds again with your weather's next snow. To have snow at once,
+  turn on the switch you picked for **Snow on the ground**.
+- A snow or frost switch picked under **Home Assistant** wins over the ground log. With Slowfire
+  Weather chosen, the switches do nothing on that TV.
+- If the weather entity gives only a daily forecast, the hub steps its log from the present
+  state each hour instead (coarser; the TV's Debug page says so).
 
 ## The feed
 
@@ -213,6 +243,7 @@ All in the add-on's data, and in Home Assistant's backups:
 - `devices.json`, the paired TVs: their names and a fingerprint (sha256) of each TV's key. The
   keys themselves are kept only by the TVs;
 - `bridge.json`, what you picked (entities, buttons) and the hub's name;
-- `fire.json`, the fire.
+- `fire.json`, the fire;
+- `ground.json`, the ground log kept with Home Assistant weather (snow, frost, ice).
 
 The preview's app is left out of backups: it is fetched again.

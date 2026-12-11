@@ -18,7 +18,7 @@ const entity = (id, state, attributes) => ({ entity_id: id, state, attributes, l
 const states = new Map(
   [
     entity('sun.sun', 'above_horizon', { elevation: 12.4, friendly_name: 'Sun' }),
-    entity('weather.forecast_home', 'cloudy', { temperature: -2, wind_speed: 14, friendly_name: 'Forecast Home' }),
+    entity('weather.forecast_home', 'cloudy', { temperature: -2, wind_speed: 14, cloud_coverage: 80, temperature_unit: '°C', wind_speed_unit: 'km/h', precipitation_unit: 'mm', attribution: 'A stand-in forecast', friendly_name: 'Forecast Home' }),
     entity('input_boolean.campfire_snow_on_ground', 'on', { friendly_name: 'Campfire snow on ground' }),
     entity('input_boolean.campfire_frost', 'off', { friendly_name: 'Campfire frost' }),
     entity('input_boolean.guest_mode', 'off', { friendly_name: 'Guest mode' }),
@@ -111,6 +111,26 @@ const server = createServer((request, response) => {
   if (request.method === 'GET' && one) {
     const e = states.get(decodeURIComponent(one[1]));
     return e ? answer(200, e) : answer(404, { message: 'Entity not found.' });
+  }
+  // The weather's hourly forecast (weather.get_forecasts) and the recorder's history: a cold,
+  // snowy day, and a week at -4 °C behind it.
+  if (request.method === 'POST' && path === '/core/api/services/weather/get_forecasts' && url.search === '?return_response') {
+    const hour = Math.floor(Date.now() / 3_600_000) * 3_600_000;
+    const forecast = Array.from({ length: 48 }, (_, i) => ({
+      datetime: new Date(hour + i * 3_600_000).toISOString(),
+      condition: i < 6 ? 'snowy' : 'cloudy',
+      temperature: -3 + Math.sin(i / 4),
+      wind_speed: 12,
+      cloud_coverage: 85,
+      precipitation: i < 6 ? 0.6 : 0,
+    }));
+    return answer(200, { changed_states: [], service_response: { 'weather.forecast_home': { forecast } } });
+  }
+  const period = /^\/core\/api\/history\/period\/(.+)$/.exec(path);
+  if (request.method === 'GET' && period) {
+    if (url.searchParams.get('filter_entity_id') !== 'weather.forecast_home') return answer(200, []);
+    const from = decodeURIComponent(period[1]);
+    return answer(200, [[{ entity_id: 'weather.forecast_home', state: 'cloudy', attributes: { temperature: -4, temperature_unit: '°C' }, last_changed: from, last_updated: from }]]);
   }
   answer(404, { message: 'Not found' });
 });

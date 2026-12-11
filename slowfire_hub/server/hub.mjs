@@ -14,7 +14,8 @@
 // Everything kept is in the data folder (HUB_DATA; /data in the add-on, in Home Assistant's
 // backups): plan.json (and plan.previous.json), tv.json (what a TV last said), devices.json (the
 // paired TVs: names and the sha256 of each key, never the keys), bridge.json (the picked
-// entities and buttons, the hub's name), fire.json (the fire), and app/ (the
+// entities and buttons, the hub's name), fire.json (the fire), ground.json (the ground log kept
+// with Home Assistant's weather: weather.mjs), and app/ (the
 // preview's app, left out of backups).
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
@@ -23,6 +24,7 @@ import { ROLES, Unreachable, fits, isEntity } from './bridge.mjs';
 import { KINDS, createFire } from './fire.mjs';
 import { ACTIONS, BUTTON_DOMAINS } from './ha-events.mjs';
 import { createPairing } from './pairing.mjs';
+import { createWeather } from './weather.mjs';
 
 export const API = 2; // the pairing contract's version, in /health
 /**
@@ -158,6 +160,8 @@ export function createHub({
   } catch {
     // Defaults.
   }
+  // Home Assistant's weather and the ground log, for TVs that chose it (/weather.json).
+  const weather = createWeather({ bridge, role: () => settings.roles.weather ?? null, file: join(data, 'ground.json'), now, log });
   const saveSettings = () => {
     writeFileSync(SETTINGS + '.new', JSON.stringify(settings, null, 2) + '\n');
     renameSync(SETTINGS + '.new', SETTINGS);
@@ -443,6 +447,15 @@ export function createHub({
       return json(response, 200, { seq, kind, ...(result ? { result } : {}), ...(seed !== undefined ? { seed } : {}), ...(name ? { name } : {}) }, OPEN);
     }
 
+    // Home Assistant's weather, for a paired TV that chose it: the forecast service's shape, and
+    // with ?ground=1 the hub's ground log (contract-hub-pairing, "Home Assistant weather").
+    if (path === '/weather.json') {
+      if (method !== 'GET') return send(response, 405, 'Not allowed.', undefined, OPEN);
+      if (!device) return json(response, 401, { problem: 'Pair this TV first.' }, NO_KEY);
+      const { status, body: answer } = await weather.ask({ withGround: url.searchParams.get('ground') === '1' });
+      return json(response, status, answer, OPEN);
+    }
+
     // Home Assistant, for paired TVs only: the entity picked for a role, nothing else.
     const ha = /^\/ha\/state\/([a-z]{1,20})$/.exec(path);
     if (ha) {
@@ -468,5 +481,5 @@ export function createHub({
       else response.end();
     });
 
-  return { planner: guard(planner), feed: guard(feed), pairing, fire, settings: () => settings };
+  return { planner: guard(planner), feed: guard(feed), pairing, fire, weather, settings: () => settings };
 }

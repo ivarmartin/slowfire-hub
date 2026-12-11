@@ -1,5 +1,13 @@
 # Changelog
 
+## Next (not released)
+
+- **Home Assistant weather on the TV** (Slowfire 0.44): a TV's new Weather page chooses Slowfire Weather or Home Assistant weather. **Every TV starts on Slowfire Weather after that update:** to keep your own weather, snow and frost, open Settings, Weather on each TV and choose Home Assistant weather.
+- With Home Assistant weather, the hub sends the TV your weather entity's present weather and hourly forecast (°F, km/h and inches turned for it), and keeps its own **ground log** (snow lying, frost, the stream's ice) hour by hour, also while the TVs are off.
+- The log starts from Home Assistant's own history of the last 7 days: frost and ice are right at once. Snow starts at 0 (the history has no amounts); the **Snow on the ground** switch sets it at once.
+- The snow and frost switches work only with Home Assistant weather chosen on the TV, and then win over the log.
+- With no weather entity picked, the hub uses the first one that gives an hourly forecast.
+
 ## 0.7.0
 
 - **Text the banner can draw:** names and banner words with emoji, other symbols or unseen signs are not saved; the planner says which signs ("has signs the banner cannot draw: 🎉"), in the same words as the TV and the phone. Line breaks and runs of spaces become one space. Length is counted in letters as they show, so an emoji is never cut in half.

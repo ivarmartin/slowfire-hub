@@ -155,9 +155,14 @@ hub:
 - **reads**, for paired TVs, the entity picked for each **role** under **Home Assistant** in the
   planner: `weather` (a `weather.*` entity), `snow` (snow on the ground) and `frost`
   (`input_boolean.*`). All three are optional overrides: without them a TV uses its own weather
-  and estimates. Nothing else in Home Assistant can be reached from a TV.
+  and estimates. Nothing else in Home Assistant can be reached from a TV;
+- **reads the weather's forecast and history** for `/weather.json` (`weather.mjs`): the picked
+  weather entity, or with none the first `weather.*` that answers `weather.get_forecasts`
+  hourly. Its state each minute and its hourly forecast every 15 minutes while TVs ask (once an
+  hour while only the ground log runs), and once, when a ground log starts, the recorder's
+  history of the last 7 days (`/api/history/period`) for its temperatures.
 
-It calls no services and changes nothing.
+It changes nothing. The one action it calls, `weather.get_forecasts`, only reads.
 
 ## The feed (port 8765)
 
@@ -173,9 +178,43 @@ requests with a key send `Authorization: Bearer <key>`.
 | `GET /fire?since=<seq>`                          | paired TVs                            | the fuel now and what happened since                              |
 | `POST /fire/log`, `/surprise`, `/water`, `/show` | paired TVs                            | from a TV's remote (at most 5 a second per TV)                    |
 | `GET /ha/state/<role>`                           | paired TVs                            | the state of the entity picked for `weather`, `snow` or `frost`    |
+| `GET /weather.json?ground=1`                     | paired TVs                            | Home Assistant's weather in the forecast service's shape, with the hub's ground log (below) |
 
 A key the hub doesn't know gets `401` everywhere, so the TV knows to pair again. If you don't
 want the port open, the add-on's Network settings can close it, but then no TV reaches the hub.
+
+## Home Assistant weather (`/weather.json`)
+
+The contract is slowfire's `docs/threads/contract-hub-pairing.md`, "Home Assistant weather". A
+TV asks about once a minute, only while **Home Assistant weather** is chosen on it (app 0.44 and
+newer), with `?ground=1`. The answer is always made from what the hub has in memory:
+
+```json
+{
+  "v": 1,
+  "updated": "2026-12-11T14:00:00Z",
+  "fed": "forecast",
+  "now": { "condition": "snowy", "temp": -2.4, "wind": 3.1, "cloud": 90 },
+  "hours": [{ "t": "2026-12-11T14:00:00Z", "condition": "snowy", "temp": -2.1, "cloud": 87, "wind": 4.2, "precip": 0.3 }],
+  "ground": { "at": "2026-12-11T13:00:00Z", "snow": 4.2, "frost": 1, "ice": 0.35, "since": "2026-12-04T00:00:00Z", "rules": 3, "past": [] },
+  "credit": "Weather forecast from met.no"
+}
+```
+
+- °C, m/s, mm in the hour and cloud in %, turned from the entity's own units; one the hub does
+  not know is `null`. `condition` is Home Assistant's word. `hours`: from this hour, at most 48;
+  `[]` when the entity gives no hourly forecast (`fed: "state"`: the log is stepped from its
+  present state). `updated` changes only when the hours do.
+- `ground` (only with `?ground=1`): the log, as our weather service sends its own, worked out by
+  `server/ground.mjs`, a checked copy of slowfire's `src/ground.ts` (`pnpm hub` writes it; the
+  test fails if it is changed here). Left out while there is none yet (`fed: "none"`).
+- The weather entity `unavailable` or `unknown`: `200` with `now` all `null`, the hours kept
+  (from this hour), the ground kept.
+- `401` without a known key; `404 { "problem": "No weather is chosen in Home Assistant." }` (JSON;
+  an older hub's 404 is plain text, so the TV knows to ask `/ha/state/weather`); `502 { "problem" }`
+  when Home Assistant does not answer and the hub has nothing yet, else the last answer with
+  `"stale": true`.
+- Never in the answer: the place, the entity, Home Assistant's address.
 
 ## The preview's app
 
@@ -203,6 +242,7 @@ All in the add-on's data folder (`/data`), and in Home Assistant's backups:
   are kept only by the TVs);
 - `bridge.json`, the picked entities and buttons and the hub's name;
 - `fire.json`, the fire;
+- `ground.json`, the ground log kept with Home Assistant weather, while a TV asks for it;
 - `app/`, the preview's app (not in backups).
 
 A calendar looks like this:
