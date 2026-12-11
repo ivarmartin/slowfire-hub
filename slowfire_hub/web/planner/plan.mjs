@@ -1,5 +1,5 @@
 // Copied from slowfire's src/story/calendar.mjs by `pnpm hub`: change it there, never here.
-// sha256 26bc97804682f138dfc75abe2658a982e966b840b5ab7b6473b754fbd557c26a (of everything below this line)
+// sha256 23c991e7ec2b8661aae17f84a6cb0a98c66c407741a61123034107394a4fa877 (of everything below this line)
 // The calendar's rules: a list of bookings, each one story placed on a day. Plain functions (no
 // files, no network, no page) so they can be tested and shared: the hub's planner and server use
 // them (the hub keeps a copy, web/planner/plan.mjs, which `pnpm hub` writes from this file: change
@@ -89,6 +89,66 @@ export function zoneOf(booking, story) {
  */
 export const textMax = (field) =>
   Number.isInteger(field.max) && field.max > 0 ? Math.min(40, field.max) : 40;
+
+// What a text setting may hold (the coordinator, 11 Dec 2026, with the hub's yes: a phone's
+// keyboard brings emoji and line breaks, and the cloth draws neither): letters, digits,
+// punctuation and spaces, and the plain keyboard signs $ + < = > ^ ` | ~. Anything else is
+// dropped: emoji, other signs, control and zero-width characters. A mark (an accent) is kept only
+// on a letter kept just before it; an emoji's variation selectors never.
+const KEEP = /[\p{L}\p{N}\p{P}$+<=>^`|~ ]/u;
+const MARK = /\p{M}/u;
+const LETTER = /\p{L}/u;
+const SELECTOR = /[︀-️\u{E0100}-\u{E01EF}]/u;
+const UNSEEN = /[\p{C}\p{M}]/u;
+
+/**
+ * A text setting cleaned: every run of white space (line breaks, tabs) one space, only what
+ * KEEP allows, counted and cut by letters as they are seen (code points, never half an emoji) at
+ * `most`. Returns { text, dropped, long }: `dropped`, the signs left out (each once); `long`, it
+ * was longer than `most`. Everything that takes or draws a text (the hub's planner, the TV's
+ * cloth: party-props.ts bannerWords, the Companion app) cleans it with this, so none disagree.
+ */
+export function cleanText(text, most) {
+  const letters = Array.from(
+    String(text === undefined || text === null ? '' : text)
+      .normalize('NFC')
+      .replace(/\s+/g, ' '),
+  );
+  const kept = [];
+  const dropped = [];
+  let last = '';
+  for (const letter of letters) {
+    const mark = MARK.test(letter);
+    const ok = SELECTOR.test(letter) ? false : mark ? LETTER.test(last) : KEEP.test(letter);
+    if (ok) kept.push(letter);
+    else if (!dropped.includes(letter)) dropped.push(letter);
+    if (!mark) last = ok ? letter : '';
+    else if (!ok) last = '';
+  }
+  const whole = Array.from(kept.join('').replace(/ {2,}/g, ' ').trim());
+  return { text: whole.slice(0, most).join('').trim(), dropped, long: whole.length > most };
+}
+
+/** The signs `dropped` as a sentence can show them: those that can be seen, and a word for the rest. */
+function shownSigns(dropped) {
+  const seen = dropped.filter((sign) => !UNSEEN.test(sign));
+  const unseen = dropped.length - seen.length;
+  const word = unseen === 1 ? 'an unseen sign' : 'unseen signs';
+  return seen.join(' ') + (unseen ? `${seen.length ? ' and ' : ''}${word}` : '');
+}
+
+/**
+ * What is wrong with a text as cleanText found it, as sentences to show (none when all is well):
+ * the one sentence for it everywhere, the hub's bookings (clean, with "Booking <n>: " before
+ * each) and the TV's message banner from a phone alike.
+ */
+export function textProblems(label, cleaned, most) {
+  const problems = [];
+  if (cleaned.dropped.length)
+    problems.push(`${label} has signs the banner cannot draw: ${shownSigns(cleaned.dropped)}.`);
+  if (cleaned.long) problems.push(`${label} is longer than ${most} letters.`);
+  return problems;
+}
 
 // ---- The catalogue: what can be booked, worked out from the story files ----
 // The hub gets it from `pnpm hub`; the TV and the Companion app work it out the same way from the
@@ -226,10 +286,14 @@ export function clean(raw, catalogue) {
       } else if (field.type === 'choice') {
         settings[field.key] = field.choices.includes(given) ? given : field.default;
       } else {
-        const text = String(given).trim();
+        // (what is wrong is said, so nothing is saved; and the text is still cleaned into `plan`,
+        // which is all the hub reads a saved calendar by: an old one is read, never refused)
         const most = textMax(field);
-        if (text.length > most) problems.push(`${where}: ${field.label} is longer than ${most} letters.`);
-        settings[field.key] = text.slice(0, most);
+        const cleaned = cleanText(given, most);
+        for (const problem of textProblems(field.label, cleaned, most)) problems.push(`${where}: ${problem}`);
+        // (nothing left once cleaned, of a text that was not empty: the field's default)
+        const { text, dropped } = cleaned;
+        settings[field.key] = text || !dropped.length ? text : cleanText(field.default, most).text;
       }
     }
     bookings.push({
@@ -364,7 +428,8 @@ export function holidayDay(when, year) {
     }
     case 'table': {
       const day = when.days ? when.days[String(year)] : undefined;
-      return day && dateOf(day) ? shift(day, or(when.shift, 0)) : null;
+      // (`offset`: that many days after the table's day, dates.ts: Lantern night)
+      return day && dateOf(day) ? shift(day, or(when.shift, 0) + or(when.offset, 0)) : null;
     }
     case 'advent':
       return adventStart(year);

@@ -118,6 +118,37 @@
         "nth": 2
       }
     },
+    "diwali": {
+      "title": "Diwali",
+      "summary": "In the two days before Diwali the foxes hang a line of paper lanterns in many colours across the front of the meadow, set out a row of little clay lamps along it one by one, with a way through in the middle, and pour a rangoli, a round pattern of coloured powder, on the ground in front, ring by ring. On the evening of Diwali the folk come in their best clothes as the sun goes down; one of them goes along the row and lights the lamps one by one, the lanterns glow, and they stand about talking and warm themselves at the fire. Late in the evening three kits come with sparklers and wave them by the lamps. The lamps burn down one after another late in the night, and the next day everything is cleared away. Every year.",
+      "buildDays": 2,
+      "revealHour": 14,
+      "tidyDays": 1,
+      "settings": [],
+      "repeat": "yearly",
+      "zone": "front",
+      "file": true,
+      "bookedBy": "tv",
+      "when": {
+        "rule": "table",
+        "days": {
+          "2027": "2027-10-29",
+          "2028": "2028-10-17",
+          "2029": "2029-11-05",
+          "2030": "2030-10-26",
+          "2031": "2031-11-14",
+          "2032": "2032-11-02",
+          "2033": "2033-10-22",
+          "2034": "2034-11-10",
+          "2035": "2035-10-30",
+          "2036": "2036-10-18",
+          "2037": "2037-11-07",
+          "2038": "2038-10-27",
+          "2039": "2039-11-15",
+          "2040": "2040-11-04"
+        }
+      }
+    },
     "easter": {
       "title": "Easter",
       "summary": "In the week before Easter the foxes set a big clay pot of birch twigs at the left of the meadow and tie coloured feathers and painted eggs on them, a few each day; on Saturday a table goes up beside it. On Easter Sunday the table is laid with painted eggs in egg cups, a bowl of more and a little vase of feathered twigs, and the folk eat there in their best clothes from morning to late afternoon, now and then dancing. Painted eggs lie hidden about the meadow, and the three kits hunt for them, off from beside the table one by one and back again. Everything is cleared away on Easter Monday. Every year.",
@@ -131,6 +162,37 @@
       "bookedBy": "tv",
       "when": {
         "rule": "easter"
+      }
+    },
+    "eid-al-fitr": {
+      "title": "Eid al-Fitr",
+      "summary": "The festival that ends the month of fasting. The evening before, the foxes set a long table across the meadow with a line of coloured pennants behind it and two lanterns of coloured glass beside it. On the morning of the holiday the folk come in their best clothes: friends and neighbours come and go all day, one brings the sweets, pastries and juice to the table for each meal and the last to get up carries them off again, and the kits play between the meals. In the evening the lanterns glow; the next morning it is all taken away.",
+      "buildDays": 1,
+      "revealHour": 7,
+      "tidyDays": 1,
+      "settings": [],
+      "repeat": "yearly",
+      "zone": "across",
+      "file": true,
+      "bookedBy": "tv",
+      "when": {
+        "rule": "table",
+        "days": {
+          "2027": "2027-03-09",
+          "2028": "2028-02-26",
+          "2029": "2029-02-14",
+          "2030": "2030-02-04",
+          "2031": "2031-01-24",
+          "2032": "2032-01-14",
+          "2033": "2033-01-02",
+          "2034": "2034-12-12",
+          "2035": "2035-12-01",
+          "2036": "2036-11-19",
+          "2037": "2037-11-08",
+          "2038": "2038-10-29",
+          "2039": "2039-10-19",
+          "2040": "2040-10-07"
+        }
       }
     },
     "fourth-of-july": {
@@ -191,6 +253,69 @@
         "rule": "fixed",
         "month": 10,
         "day": 31
+      }
+    },
+    "hanukkah": {
+      "title": "Hanukkah",
+      "summary": "The day before the first day the foxes raise a brass lamp with eight candle cups and a raised helper across the meadow, set a table beside it and put a big wooden spinning top on the ground. For eight evenings, as it gets dark, one of the two hosts puts that night's candles in the lamp one by one, one more each night, and lights them, the helper first; they burn down over the next hour or so. One of the folk brings jam doughnuts and potato pancakes to the table, and they eat by turns, stand by the lamp, talk, raise a glass and warm themselves at the fire; the kits come and go and play by the spinning top. After the eighth day it is all taken away.",
+      "buildDays": 1,
+      "revealHour": 13,
+      "tidyDays": 7,
+      "settings": [],
+      "repeat": "yearly",
+      "zone": "across",
+      "file": true,
+      "bookedBy": "tv",
+      "when": {
+        "rule": "table",
+        "days": {
+          "2027": "2027-12-25",
+          "2028": "2028-12-13",
+          "2029": "2029-12-02",
+          "2030": "2030-12-21",
+          "2031": "2031-12-10",
+          "2032": "2032-11-28",
+          "2033": "2033-12-17",
+          "2034": "2034-12-07",
+          "2035": "2035-12-26",
+          "2036": "2036-12-14",
+          "2037": "2037-12-03",
+          "2038": "2038-12-22",
+          "2039": "2039-12-12",
+          "2040": "2040-11-30"
+        }
+      }
+    },
+    "lantern-night": {
+      "title": "Lantern night",
+      "summary": "The last evening of Lunar New Year, its fifteenth day, the night of the first full moon. In the afternoon the foxes put up six posts across the front of the meadow, each with a paper lantern on either arm, red, orange, yellow and pink. After dark the folk walk back and forth through the forest carrying lanterns on staffs, the three kits behind them with small lanterns of their own; now and then they come along the posts and stand round the fire for a good while, then walk on, the walk never long out of sight. The posts are taken down the next morning, with the new year's lanterns. Every year, as part of Lunar New Year.",
+      "buildDays": 0,
+      "revealHour": 17,
+      "tidyDays": 1,
+      "settings": [],
+      "repeat": "yearly",
+      "zone": "front",
+      "file": true,
+      "bookedBy": "tv",
+      "when": {
+        "rule": "table",
+        "days": {
+          "2027": "2027-02-06",
+          "2028": "2028-01-26",
+          "2029": "2029-02-13",
+          "2030": "2030-02-03",
+          "2031": "2031-01-23",
+          "2032": "2032-02-11",
+          "2033": "2033-01-31",
+          "2034": "2034-02-19",
+          "2035": "2035-02-08",
+          "2036": "2036-01-28",
+          "2037": "2037-02-15",
+          "2038": "2038-02-04",
+          "2039": "2039-01-24",
+          "2040": "2040-02-12"
+        },
+        "offset": 14
       }
     },
     "lucia": {
@@ -274,6 +399,86 @@
         "rule": "fixed",
         "month": 12,
         "day": 31
+      }
+    },
+    "ramadan": {
+      "title": "Ramadan",
+      "summary": "The day before the month begins, the foxes set a long table on the right of the meadow and raise four tall lanterns of coloured glass on posts around it. Every evening of the month, as the sun goes down, the folk walk in; one fetches dates and water, soup and flat bread to the table, and they sit at it by turns to break the day's fast together, then talk and warm themselves at the fire into the night, the last to get up carrying the food away; the lanterns glow until morning. By day the kits now and then come by with baskets. On the last morning it is all taken away.",
+      "buildDays": 1,
+      "revealHour": 13,
+      "tidyDays": 29,
+      "settings": [],
+      "repeat": "yearly",
+      "zone": "right",
+      "file": true,
+      "bookedBy": "tv",
+      "when": {
+        "rule": "table",
+        "days": {
+          "2027": "2027-02-08",
+          "2028": "2028-01-28",
+          "2029": "2029-01-16",
+          "2030": "2030-01-05",
+          "2031": "2031-12-15",
+          "2032": "2032-12-04",
+          "2033": "2033-11-23",
+          "2034": "2034-11-12",
+          "2035": "2035-11-01",
+          "2036": "2036-10-20",
+          "2037": "2037-10-10",
+          "2038": "2038-09-30",
+          "2039": "2039-09-19",
+          "2040": "2040-09-07"
+        }
+      }
+    },
+    "sukkot": {
+      "title": "Sukkot",
+      "summary": "The harvest festival of the booths. In the days before, the foxes put up a little hut on the right of the meadow, piece by piece: a frame of posts, cloth walls, and a roof of leafy branches with the sky showing through, open towards the fire, with a table, a bench and two stools inside, a paper chain and fruit hung up, and sheaves and pumpkins beside it. For the seven days of the holiday, each evening as the sun goes down, the folk walk in; one brings bread, fruit and a jug to the table, and they eat in the hut by turns by its lantern, then talk and warm themselves at the fire; the last to get up carries the food away. By day the kits come by with baskets. After the seventh day it is taken down.",
+      "buildDays": 4,
+      "revealHour": 15,
+      "tidyDays": 7,
+      "settings": [],
+      "repeat": "yearly",
+      "zone": "right",
+      "file": true,
+      "bookedBy": "tv",
+      "when": {
+        "rule": "table",
+        "days": {
+          "2027": "2027-10-16",
+          "2028": "2028-10-05",
+          "2029": "2029-09-24",
+          "2030": "2030-10-12",
+          "2031": "2031-10-02",
+          "2032": "2032-09-20",
+          "2033": "2033-10-08",
+          "2034": "2034-09-28",
+          "2035": "2035-10-18",
+          "2036": "2036-10-06",
+          "2037": "2037-09-24",
+          "2038": "2038-10-14",
+          "2039": "2039-10-03",
+          "2040": "2040-09-22"
+        }
+      }
+    },
+    "thanksgiving": {
+      "title": "Thanksgiving",
+      "summary": "In the two days before Thanksgiving the foxes stack hay bales, corn sheaves and pumpkins of every colour at the left of the meadow and carry in a long table beside them, with a lantern at each end. On the day two hosts are about from late morning; in the early afternoon the guests come in their best clothes, the three kits with them. At the big dinner one of them carries in the roast bird, the pie, the corn and the red berries, they all sit down together, and the last to get up carries the food away; in the evening they sit down at the table again. Between meals they talk, raise a glass and warm themselves at the fire, and the kits play. Cleared away the next morning. Every year, on the fourth Thursday of November.",
+      "buildDays": 2,
+      "revealHour": 11,
+      "tidyDays": 1,
+      "settings": [],
+      "repeat": "yearly",
+      "zone": "across",
+      "file": true,
+      "bookedBy": "tv",
+      "when": {
+        "rule": "weekday",
+        "month": 11,
+        "weekday": 4,
+        "nth": 4
       }
     },
     "valborg": {
