@@ -1,6 +1,6 @@
 # Changelog
 
-## Next (not released)
+## 0.8.0
 
 - **Home Assistant weather on the TV** (Slowfire 0.44): a TV's new Weather page chooses Slowfire Weather or Home Assistant weather. **Every TV starts on Slowfire Weather after that update:** to keep your own weather, snow and frost, open Settings, Weather on each TV and choose Home Assistant weather.
 - With Home Assistant weather, the hub sends the TV your weather entity's present weather and hourly forecast (°F, km/h and inches turned for it), and keeps its own **ground log** (snow lying, frost, the stream's ice) hour by hour, also while the TVs are off.
