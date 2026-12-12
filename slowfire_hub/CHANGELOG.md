@@ -6,6 +6,7 @@
 - Bookings made in the hub are not moved: make them again in the Companion app. The old calendar stays in the add-on's data, unread.
 - The **Slowfire** panel is now one page: TVs, Home Assistant (weather, snow, frost) and the fire with its buttons. Live triggers, the `slowfire_show` event, the blueprints and Home Assistant weather with the ground log work as before.
 - A TV's app version and when it was last seen now come from its fire (`/fire?app=`), so the panel shows them without a calendar.
+- Home Assistant can read the add-on again: from 0.8.0 its description broke the add-on's config file, so 0.8.0 and 0.8.1 were never offered as updates. This update brings them along (weather with the ground log, the blueprints).
 
 ## 0.8.1
 
