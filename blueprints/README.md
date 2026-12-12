@@ -1,6 +1,4 @@
-# Blueprints for the Slowfire Hub (drafts)
-
-**Drafts, not released**: waiting for Martin's yes. Nothing here is in the add-on or its docs yet.
+# Blueprints for the Slowfire Hub
 
 Ready-made automations that send the hub's `slowfire_show` event (see the add-on's docs, **The
 fire**), so every paired TV plays a log, a surprise, water or a show by its name. Each is plain
@@ -13,7 +11,7 @@ Home Assistant: the hub needs nothing new for them.
 | [at_the_sun.yaml](automation/slowfire_hub/at_the_sun.yaml) | Sunset or sunrise, earlier or later: a show. |
 | [at_a_time.yaml](automation/slowfire_hub/at_a_time.yaml) | A time of day, on the days you pick: a show. |
 
-To import one (once they are on main): **Settings → Automations & scenes → Blueprints → Import
+To import one: **Settings → Automations & scenes → Blueprints → Import
 blueprint**, and paste its link, for example
 `https://github.com/ivarmartin/slowfire-hub/blob/main/blueprints/automation/slowfire_hub/someone_comes_home.yaml`.
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1
+
+- **Blueprints**: four ready-made automations to import into Home Assistant, each sending the `slowfire_show` event so every paired TV plays a log, a surprise, water or a show: when something changes, when someone comes home, at sunset or sunrise, and at a time of day. Links are in the docs under **The fire**. The hub itself is unchanged.
+
 ## 0.8.0
 
 - **Home Assistant weather on the TV** (Slowfire 0.44): a TV's new Weather page chooses Slowfire Weather or Home Assistant weather. **Every TV starts on Slowfire Weather after that update:** to keep your own weather, snow and frost, open Settings, Weather on each TV and choose Home Assistant weather.

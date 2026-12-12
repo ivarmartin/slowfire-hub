@@ -93,6 +93,17 @@ What can feed it:
         name: plane
   ```
 
+- **Ready-made automations (blueprints)**: four to import, each sending `slowfire_show` for you:
+  when something changes, when someone comes home, at sunset or sunrise, and at a time of day. In
+  Home Assistant: **Settings → Automations & scenes → Blueprints → Import blueprint**, and paste
+  its link:
+  - `https://github.com/ivarmartin/slowfire-hub/blob/main/blueprints/automation/slowfire_hub/when_something_changes.yaml`
+  - `https://github.com/ivarmartin/slowfire-hub/blob/main/blueprints/automation/slowfire_hub/someone_comes_home.yaml`
+  - `https://github.com/ivarmartin/slowfire-hub/blob/main/blueprints/automation/slowfire_hub/at_the_sun.yaml`
+  - `https://github.com/ivarmartin/slowfire-hub/blob/main/blueprints/automation/slowfire_hub/at_a_time.yaml`
+
+  Then **Create automation** from it. Re-importing updates it when the hub's blueprint changes.
+
 The fire needs no helpers and no automations in Home Assistant.
 
 ## Home Assistant

@@ -1,5 +1,5 @@
 // Run with: node --test
-// The blueprints (drafts, blueprints/automation/slowfire_hub): each one an automation that sends
+// The blueprints (blueprints/automation/slowfire_hub): each one an automation that sends
 // the hub's slowfire_show event, pointing at itself. (No YAML reader here, no packages: the
 // checks are on the text. They were also read with a full YAML reader when written.)
 import assert from 'node:assert/strict';

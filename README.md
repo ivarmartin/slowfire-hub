@@ -295,6 +295,7 @@ One small Node.js program with no packages (`slowfire_hub/server/server.mjs`), o
 | `slowfire_hub/DOCS.md`, `CHANGELOG.md`  | the add-on's Documentation and Changelog tabs in Home Assistant                                          |
 | `test/`                                 | `node --test`: the calendar's checks, pairing, the fire and the Home Assistant listener, signed builds    |
 | `tools/mock-ha.mjs`, `tools/mock-builds.mjs` | stand-ins for Home Assistant and for builds.slowfire.tv                                             |
+| `blueprints/`                                | ready-made automations to import into Home Assistant (they send `slowfire_show`; see its README) |
 
 Environment settings (for working on it): `HUB_DATA` (data folder), `HUB_PLANNER_PORT`,
 `HUB_FEED_PORT`, `HUB_BUILDS` and `HUB_BUILDS_KEY` (where to fetch builds and the key to check
