@@ -158,10 +158,10 @@ test('pairing: ask, the admin types the code, the key comes once; only its hash 
   assert.match(saved, /"keyHash": "[0-9a-f]{64}"/);
   assert.ok(!h.lines.some((l) => l.includes(asked.json.code) || l.includes(asked.json.request)), 'neither code nor request in the log');
 
-  // The key works; the TV's app version and "last seen" are noted.
-  assert.equal((await h.tv('/plan.json?app=0.25.1', { key: got.json.key })).status, 200);
+  // The key works; the TV's app version and "last seen" are noted, on any ask with ?app=.
+  assert.equal((await h.tv('/fire?app=0.44.0', { key: got.json.key })).status, 200);
   const tv = (await h.admin('/api/tvs')).json.devices[0];
-  assert.equal(tv.app, '0.25.1');
+  assert.equal(tv.app, '0.44.0');
   assert.ok(tv.lastSeen);
 });
 
@@ -251,9 +251,9 @@ test('pairing: five wrong codes in ten minutes lock approving for a while', () =
 test('a removed TV: its key gets 401 everywhere, at once', async () => {
   const h = await hub();
   const { key, id } = await pair(h);
-  assert.equal((await h.tv('/story-files.json', { key })).status, 200);
+  assert.equal((await h.tv('/fire', { key })).status, 200);
   assert.equal((await h.admin(`/api/tvs/${id}`, { method: 'DELETE' })).status, 200);
-  for (const path of ['/plan.json', '/story-files.json', '/stories.json', '/ha/state/weather', '/fire']) {
+  for (const path of ['/plan.json', '/weather.json', '/ha/state/weather', '/fire']) {
     const r = await h.tv(path, { key });
     assert.equal(r.status, 401, path);
     assert.equal(r.headers.get('www-authenticate'), 'Bearer');
@@ -262,13 +262,17 @@ test('a removed TV: its key gets 401 everywhere, at once', async () => {
   assert.equal((await h.tv('/plan.json', { key: 'made-up' })).status, 401, 'a made-up key too');
 });
 
-test('the calendar and stories always need a key (0.5.2: no "Only paired TVs" switch)', async () => {
+test('the calendar left the hub (0.9.0): a TV from before gets an empty one, with its key only', async () => {
   const h = await hub();
   const { key } = await pair(h);
   assert.equal((await h.tv('/plan.json')).status, 401);
-  assert.equal((await h.tv('/stories.json')).status, 401);
-  assert.equal((await h.tv('/story-files.json')).status, 401);
-  assert.equal((await h.tv('/plan.json', { key })).status, 200);
+  const old = await h.tv('/plan.json?app=0.43.0&stories=birthday', { key, headers: { 'X-Slowfire-Build-Key': 'anything' } });
+  assert.equal(old.status, 200);
+  assert.deepEqual(old.json, { bookings: [] });
+  assert.equal((await h.admin('/api/tvs')).json.devices[0].app, '0.43.0', 'the old TV is still seen, with its version');
+  for (const path of ['/stories.json', '/story-files.json']) assert.equal((await h.tv(path, { key })).status, 404, path);
+  for (const path of ['/api/plan', '/stories.json', '/app/index.html']) assert.equal((await h.admin(path)).status, 404, path);
+  assert.equal((await h.admin('/api/plan', { method: 'PUT', body: { bookings: [] } })).status, 405, 'nothing can be booked');
   assert.equal((await h.tv('/health')).status, 200, 'health stays open');
 });
 

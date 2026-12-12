@@ -3,86 +3,22 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Slowfire planner</title>
+    <title>Slowfire Hub</title>
     <link rel="icon" type="image/png" sizes="64x64" href="planner/favicon.png" />
-    <link rel="stylesheet" href="planner/planner.css" />
+    <link rel="stylesheet" href="planner/panel.css" />
   </head>
   <body>
     <header class="top">
-      <h1>Slowfire planner</h1>
-      <nav class="views" aria-label="Views">
-        <button type="button" id="to-calendar" class="on">Calendar</button>
-        <button type="button" id="to-fire">TVs &amp; the fire<span class="badge" id="waiting-badge" hidden></span></button>
-      </nav>
+      <h1>Slowfire Hub</h1>
       <p class="saved" id="saved" aria-live="polite"></p>
-      <label class="add" id="add-label">
-        <span>Add a story</span>
-        <select id="add-story"></select>
-        <button id="add" type="button">Add</button>
-      </label>
     </header>
+    <p class="intro">
+      The calendar is made in the Slowfire Companion app and kept on each TV. Here the hub pairs
+      TVs and gives them Home Assistant: the fire's buttons and automations, and your weather.
+    </p>
 
-    <div id="calendar-view">
-    <section class="timeline" aria-label="Timeline">
-      <nav class="months chips" id="months" aria-label="Go to a month"></nav>
-      <div class="scroller" id="scroller">
-        <div class="days" id="days"></div>
-        <div class="rows" id="rows"></div>
-      </div>
-      <p class="hint">Drag a bar to move a story. Click it to change it or to preview its days.</p>
-    </section>
-
-    <main class="work">
-      <section class="details" id="details" aria-label="The chosen story"></section>
-      <section class="preview" aria-label="Preview">
-        <p class="hint" id="no-preview" hidden>
-          The preview is not here yet: the hub fetches it from builds.slowfire.tv, and has not managed
-          to so far (the add-on's log says why). Planning works as before, and the TV shows the
-          stories as booked.
-        </p>
-        <div id="preview-controls">
-        <div class="when">
-          <div class="chips" id="chips"></div>
-          <label class="hour">
-            <span id="hour-text">16:00</span>
-            <input id="hour" type="range" min="0" max="23.75" step="0.25" value="16" />
-          </label>
-          <button id="play" type="button">Play the day</button>
-        </div>
-        <div class="weather" aria-label="Speed of the preview">
-          <span class="label">Speed</span>
-          <div class="chips" id="speeds"></div>
-        </div>
-        <div class="weather" aria-label="Weather in the preview">
-          <span class="label">Weather</span>
-          <div class="chips" id="sky"></div>
-          <div class="chips" id="extras"></div>
-        </div>
-        <div class="weather" aria-label="The moon in the preview">
-          <span class="label">Moon</span>
-          <div class="chips" id="moon"></div>
-          <button id="cast" type="button" class="toggle">Show the fox folk</button>
-        </div>
-        <details class="events">
-          <summary>Events: play any of them now (those that would come by themselves at this moment are marked)</summary>
-          <div class="chips" id="events"></div>
-        </details>
-        <p class="problems" id="problems" hidden></p>
-        <div class="screen">
-          <iframe id="screen" title="How the TV will look" allow="autoplay"></iframe>
-        </div>
-        <p class="hint">
-          This is the app itself at that moment, with the sun where it will stand. The weather is not known
-          ahead: choose one above to see how the story looks in it.
-          <span class="app-version" id="app-version"></span>
-        </p>
-        </div>
-      </section>
-    </main>
-    </div>
-
-    <!-- TVs & the fire: pairing, Home Assistant's entities, and the shared fire (tvs.js) -->
-    <main class="settings" id="fire-view" hidden>
+    <!-- The panel: pairing, Home Assistant's entities, and the shared fire (tvs.js) -->
+    <main class="settings" id="fire-view">
       <div class="col">
         <section class="card" aria-labelledby="tvs-title">
           <h2 id="tvs-title">TVs</h2>
@@ -97,7 +33,7 @@
           <h3>Paired</h3>
           <ul class="list" id="paired"></ul>
           <p class="note" id="none-paired">No TV is paired yet.</p>
-          <p class="note">Only paired TVs can read the calendar and the stories.</p>
+          <p class="note">Only paired TVs can reach the fire and Home Assistant.</p>
           <h3>This hub</h3>
           <label class="pair"><span>Name</span><input type="text" id="hub-name" maxlength="30" /><span class="note">shown on a TV that finds more than one hub</span></label>
         </section>
@@ -140,7 +76,6 @@ event_data:
         </menu>
       </form>
     </dialog>
-    <script type="module" src="planner/planner.js"></script>
     <script type="module" src="planner/tvs.js"></script>
   </body>
 </html>

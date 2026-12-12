@@ -1,29 +1,30 @@
 name: Slowfire Hub
 version: "0.8.1"
 slug: slowfire_hub
-description: Plan stories for the Slowfire TV app on a timeline, preview any day, and serve the calendar the TV reads
+description: Home Assistant for the Slowfire TV app: pair TVs, feed their shared fire from buttons and automations, and give them your weather
 url: https://github.com/ivarmartin/slowfire-hub
 arch:
   - aarch64
   - amd64
 init: false
-# The planner opens inside Home Assistant (sidebar), for admins only.
+# The panel opens inside Home Assistant (sidebar), for admins only.
 ingress: true
 ingress_port: 8099
 panel_icon: mdi:campfire
 panel_title: Slowfire
 panel_admin: true
-# The feed for TVs, on the home network: pairing, the calendar, and (for paired TVs) the Home
-# Assistant entities picked in the planner.
+# The feed for TVs, on the home network: pairing, and (for paired TVs) the fire, Home Assistant's
+# weather and the entities picked in the panel.
 ports:
   8765/tcp: 8765
 ports_description:
-  8765/tcp: Feed for Slowfire TVs (pairing, calendar, picked entities)
+  8765/tcp: Feed for Slowfire TVs (pairing, the fire, weather, picked entities)
 # Home Assistant's API, through the Supervisor: the hub listens for the buttons picked for the
 # fire and reads the entities picked for TVs (it never changes anything), so a TV never needs a
 # Home Assistant token.
 homeassistant_api: true
-# The preview's app (in /data/app) is fetched again when missing, so backups leave it out.
+# The preview's app that hubs before 0.9.0 fetched (in /data/app) is never used again, so backups
+# leave it out.
 # (Supervisor matches each glob with Python's PurePath.match against the full path of every
 # item under the add-on's data folder, from the right; an excluded folder is skipped with all
 # its contents. So "app" drops /data/app and everything in it, and nothing else we keep.)

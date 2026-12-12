@@ -1,7 +1,10 @@
 # Slowfire Hub
 
-Pair your TVs, let Home Assistant trigger the Slowfire fire, and book gifts (a birthday, get
-well); preview any day of them. The TV chooses holidays itself.
+Pair your Slowfire TVs with Home Assistant: let your buttons and automations feed the fire they
+share, and give them your own weather, with snow, frost and ice kept by the hub.
+
+The calendar (birthdays, get well, holidays) is not here: from Slowfire 0.44 it is made in the
+**Slowfire Companion** app on your phone and kept on each TV.
 
 ## What it runs on
 
@@ -12,43 +15,22 @@ the 32-bit system) does not see the add-on: Home Assistant itself no longer supp
 
 ## Use
 
-Open **Slowfire** in the sidebar.
+Open **Slowfire** in the sidebar: one page with **TVs** (pair, rename, remove), **Home
+Assistant** (the weather and the snow and frost switches the TVs may read) and **The fire** (its
+fuel, what happened lately, and the buttons that feed it).
 
-- **Add a story** with the menu at the top right. It lands a week or so ahead. The menu holds
-  the gifts (a birthday, get well); holidays are not in it: the TV books those itself (below).
-- **Drag its bar** to move it. The striped part is the days of building, the solid part the big
-  day, the pale part the tidying.
-- **Click a bar** to fill in its settings, switch it off, or remove it.
-- **Preview:** pick one of the story's days and an hour. **Play the day** runs through it. The
-  **Weather** buttons choose the weather for the preview (it is not known ahead): one sky, and
-  any of windy, snow on the ground and frost. Below the picture: which Slowfire version the
-  preview runs.
+## The calendar left the hub (0.9.0)
 
-Every change is saved at once, and the TV follows within a minute.
+Until 0.8, gifts were booked here and the TVs read them from the hub. From 0.9.0 the calendar is
+made in the Companion app and kept on each TV, and the hub books nothing.
 
-## Holidays are the TV's
-
-"The tv rules all. No booking holidays in ha" (Martin, 9 Dec 2026). From Slowfire 0.41 the TV
-books the holidays itself (Advent, Lucia, Christmas, and more to come), from switches in its own
-menu, and passes over any holiday booking it gets from the hub. The hub keeps the personal
-things: the gifts (birthday, get well, with their settings), for now (they might move to the TV
-later), Home Assistant's buttons and the `slowfire_show` event, and the weather.
-
-- Holidays booked in the planner before stay in the calendar, grey and marked **older TVs
-  only**. A TV on an app before 0.41 still gets them (so a TV that has not been updated keeps its
-  Christmas); a TV on 0.41 or newer does not. They can be removed, not moved or changed. A later
-  hub clears them away by itself.
-- The planner still warns when a gift would stand on a holiday's ground, from the holiday's usual
-  days. It cannot know whether the TV has that holiday switched on.
-- A holiday held as **coming** on the TV (until someone who keeps it has seen it: Hanukkah,
-  Sukkot, Ramadan, Eid al-Fitr and Diwali, for now) is booked by nobody, and the planner warns no
-  gift off its ground.
-
-## Moving a story that has started
-
-What stands in the meadow is always exactly what the calendar says for the moment. So moving a
-story that is under way changes the scene at once: things already built can go back to
-half-built, or days be skipped. The planner asks twice before it does that.
+- **Update the TVs to Slowfire 0.44 first, then the hub.** A TV on 0.43 still takes its calendar
+  from the hub, and a 0.9.0 hub gives it an empty one: no birthdays or booked days until it is
+  updated. Its fire, buttons, weather and snow and frost go on as before.
+- Bookings made here are not moved anywhere: make them again in the Companion app. The old
+  calendar (`plan.json`) stays in the add-on's data, unread.
+- The preview went with the calendar: the hub no longer fetches anything from
+  `builds.slowfire.tv`.
 
 ## Pairing a TV
 
@@ -56,16 +38,16 @@ A TV pairs with the hub once, and from then on needs nothing else: no Home Assis
 address typed in (it finds the hub on the home network).
 
 1. On the TV, open Slowfire's settings and choose **Home Assistant**. It shows a 4-digit code.
-2. In the planner, open **TVs & the fire** and type that code. The TV is paired within a few
+2. In the Slowfire panel, under **TVs**, type that code. The TV is paired within a few
    seconds.
 
-The planner lists TVs that are waiting, but never their codes: only someone who can see the TV
+The panel lists TVs that are waiting, but never their codes: only someone who can see the TV
 can pair it. A request you did not expect can be denied. After five wrong codes in ten minutes
-the planner waits a while before it takes another. A paired TV can be renamed, and **Remove**
+the panel waits a while before it takes another. A paired TV can be renamed, and **Remove**
 stops it at once (it must pair again).
 
-**Only paired TVs** can read the calendar and the stories: they hold names and birthdays, so a
-guest's phone or a neighbour's TV on the same Wi-Fi can't. Pair every TV that should show them.
+**Only paired TVs** can reach the fire, the weather and the entities you picked: a guest's phone
+or a neighbour's TV on the same Wi-Fi can't.
 
 **This hub's name** (Home, unless you change it) is shown on a TV that finds more than one hub.
 
@@ -157,7 +139,7 @@ With Home Assistant weather chosen:
 ## The feed
 
 TVs reach the hub on port 8765 on the home network: to find it (`/health`), to pair, and, once
-paired, for the calendar, the stories, the fire and the picked entities. Without a key only
+paired, for the fire, Home Assistant's weather and the picked entities. Without a key only
 `/health` and pairing answer. If you do
 not want the port open, the add-on's Network settings can close it, but then no TV reaches the
 hub.
@@ -228,33 +210,16 @@ When every automation is moved and the TVs work, delete the helpers
 To test without an automation: **Developer tools → Events**, event type `slowfire_show`, event
 data `name: log`.
 
-## The preview's app
-
-The preview is the Slowfire app itself, fetched from `builds.slowfire.tv`: the version your TV
-reports, or the newest if no TV has asked for the calendar yet (or the TV runs a version that
-is not there; the planner then says which version the TV runs). That is the only address the hub
-contacts, and it sends nothing about you or your calendar: only which version it wants, and
-that version's build key. The key comes from your TV's app (each app version carries its own);
-it shows the builds site that the hub asks for a version your TV already has. The hub keeps it
-in memory only, never writes it to its data or its log, and sends it nowhere else. Without a key
-(an older TV app, or right after a restart until the TV next asks for the calendar) the hub
-keeps the preview it has.
-
-Every build there is signed. The hub checks the signature, and every file against the list the
-signature covers, before it uses a build; anything that does not match is thrown away. It keeps
-the newest two builds in its data. If it cannot reach builds.slowfire.tv, it keeps using what it
-has (or, the first time, the planner says the preview is not here yet); the add-on's **Log** says
-what happened.
-
 ## Your data
 
 All in the add-on's data, and in Home Assistant's backups:
 
-- `plan.json`, the calendar, with the previous version beside it;
 - `devices.json`, the paired TVs: their names and a fingerprint (sha256) of each TV's key. The
   keys themselves are kept only by the TVs;
 - `bridge.json`, what you picked (entities, buttons) and the hub's name;
 - `fire.json`, the fire;
 - `ground.json`, the ground log kept with Home Assistant weather (snow, frost, ice).
 
-The preview's app is left out of backups: it is fetched again.
+A hub before 0.9.0 also kept the calendar (`plan.json`, `plan.previous.json`), `tv.json` and the
+preview's app (`app/`, left out of backups). They stay where they are, and the hub no longer reads
+them.

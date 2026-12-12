@@ -1,7 +1,7 @@
-// The planner's second view, "TVs & the fire": pairing TVs, the Home Assistant entities they may
-// read, and the fire the hub keeps for all of them (its fuel, and the buttons that feed it).
-// Plain browser code, no packages. It talks to the hub's planner API (api/tvs, api/bridge,
-// api/fire, api/ha/…); planner.js keeps the calendar.
+// The hub's panel: pairing TVs, the Home Assistant entities they may read, and the fire the hub
+// keeps for all of them (its fuel, and the buttons that feed it). Plain browser code, no packages.
+// It talks to the hub's panel API (api/tvs, api/bridge, api/fire, api/ha/…). (The calendar left
+// the hub in 0.9.0: it is made in the Companion app and kept on each TV.)
 
 const $ = (id) => document.getElementById(id);
 const ACTIONS = { log: 'a log', surprise: 'a surprise', water: 'water' };
@@ -13,7 +13,7 @@ const ROLES = [
 
 let tvs = { waiting: [], devices: [] };
 let bridge = { roles: {}, buttons: [], name: 'Home', available: false, connection: 'off' };
-let buttonEntities = null; // what Home Assistant has that can be a button (fetched once a view)
+let buttonEntities = null; // what Home Assistant has that can be a button (fetched once, as the page opens)
 const roleEntities = {}; // role -> [{ entity, name, state }]
 
 // ---- Small things ----
@@ -73,30 +73,10 @@ function every(ms, job) {
   next();
 }
 
-// ---- The two views ----
-const onFire = () => !$('fire-view').hidden;
-function show(fire) {
-  $('calendar-view').hidden = fire;
-  $('fire-view').hidden = !fire;
-  $('add-label').hidden = fire;
-  $('to-calendar').classList.toggle('on', !fire);
-  $('to-fire').classList.toggle('on', fire);
-  history.replaceState(null, '', fire ? '#tvs' : location.pathname + location.search);
-  if (fire) {
-    buttonEntities = null;
-    refreshAll();
-  }
-}
-$('to-calendar').addEventListener('click', () => show(false));
-$('to-fire').addEventListener('click', () => show(true));
-
 // ---- TVs ----
 async function loadTvs() {
   tvs = await call('api/tvs');
-  const n = tvs.waiting.length;
-  $('waiting-badge').hidden = !n;
-  $('waiting-badge').textContent = n;
-  if (onFire()) drawTvs();
+  drawTvs();
 }
 function drawTvs() {
   $('waiting').replaceChildren(
@@ -199,7 +179,7 @@ async function saveBridge(change) {
 }
 async function loadBridge() {
   bridge = await call('api/bridge');
-  if (onFire()) drawBridge();
+  drawBridge();
 }
 const CONNECTION = {
   connected: ['✓ connected', 'ok'],
@@ -410,15 +390,14 @@ async function refreshAll() {
   loadFire();
 }
 
-// Waiting TVs show as a badge on the button, also from the calendar; the rest while it is open.
+// Again while the page is in front: waiting TVs soonest, then the fire, then Home Assistant.
 every(4000, async () => {
-  if (onFire() || !document.hidden) await loadTvs();
+  if (!document.hidden) await loadTvs();
 });
 every(3000, async () => {
-  if (onFire() && !document.hidden) await loadFire();
+  if (!document.hidden) await loadFire();
 });
 every(8000, async () => {
-  if (onFire() && !document.hidden) await loadBridge();
+  if (!document.hidden) await loadBridge();
 });
-loadTvs().catch(() => {});
-if (location.hash === '#tvs') show(true);
+refreshAll();

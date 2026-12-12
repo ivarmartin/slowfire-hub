@@ -1,25 +1,23 @@
 // The hub's two faces, as request handlers (server.mjs gives them their ports; the tests call
 // them directly):
 //
-// - The planner (8099). Home Assistant shows it in its sidebar ("ingress") behind its own login,
-//   so only people signed in to Home Assistant as admins reach it. Here the calendar is changed,
-//   TVs are approved and removed, and the Home Assistant entities for the TVs are picked.
+// - The panel (8099). Home Assistant shows it in its sidebar ("ingress") behind its own login,
+//   so only people signed in to Home Assistant as admins reach it. Here TVs are approved and
+//   removed, and the Home Assistant entities and buttons for the TVs are picked. (0.9.0: the
+//   calendar is no longer here: it is made in the Slowfire Companion app and kept on each TV.)
 // - The feed (8765), open on the home network. Anyone can ask whether this is a hub (/health) and
-//   ask to pair (/pair). With its key a paired TV reads the calendar and story files, shares the
-//   one fire the hub keeps (/fire: fire.mjs), and reads the Home Assistant entities picked for it
-//   (/ha/state/…). Without a key nothing else is answered: the calendar holds names and
-//   birthdays (0.5.2: always; the "Only paired TVs" switch is gone). A key that is wrong or
+//   ask to pair (/pair). With its key a paired TV shares the one fire the hub keeps (/fire:
+//   fire.mjs), and reads Home Assistant's weather (/weather.json: weather.mjs) and the entities
+//   picked for it (/ha/state/…). Without a key nothing else is answered. A key that is wrong or
 //   removed always gets 401, so the TV knows to pair again.
 //
 // Everything kept is in the data folder (HUB_DATA; /data in the add-on, in Home Assistant's
-// backups): plan.json (and plan.previous.json), tv.json (what a TV last said), devices.json (the
-// paired TVs: names and the sha256 of each key, never the keys), bridge.json (the picked
-// entities and buttons, the hub's name), fire.json (the fire), ground.json (the ground log kept
-// with Home Assistant's weather: weather.mjs), and app/ (the
-// preview's app, left out of backups).
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+// backups): devices.json (the paired TVs: names, app versions, and the sha256 of each key, never
+// the keys), bridge.json (the picked entities and buttons, the hub's name), fire.json (the fire)
+// and ground.json (the ground log kept with Home Assistant's weather: weather.mjs). Files an
+// older hub kept (plan.json, plan.previous.json, tv.json, app/) are left alone and never read.
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
-import { clean, heldBack, planFor } from '../web/planner/plan.mjs'; // (shared with the planner page)
 import { ROLES, Unreachable, fits, isEntity } from './bridge.mjs';
 import { KINDS, createFire } from './fire.mjs';
 import { ACTIONS, BUTTON_DOMAINS } from './ha-events.mjs';
@@ -28,7 +26,7 @@ import { createWeather } from './weather.mjs';
 
 export const API = 2; // the pairing contract's version, in /health
 /**
- * Who may reach the planner: Home Assistant's ingress proxy (it lets only signed-in admins
+ * Who may reach the panel: Home Assistant's ingress proxy (it lets only signed-in admins
  * through), and this machine itself (for working on the hub). Anything else on the add-ons'
  * network, another add-on say, is refused.
  */
@@ -112,9 +110,8 @@ function button(sent) {
 /**
  * @param {object} o
  * @param {string} o.data the data folder
- * @param {string} o.web the web folder (planner, catalogue, story files)
+ * @param {string} o.web the web folder (the panel's page)
  * @param {string} o.version the hub's version (config.yaml)
- * @param {object | null} o.updater the preview's app (builds.mjs), or null
  * @param {object} o.bridge reading Home Assistant (bridge.mjs)
  * @param {(hub: { buttons: () => object[], act: Function }) => object} [o.listen] starts listening
  *   to Home Assistant (ha-events.mjs); returns { status(), lastPressed(entity) }
@@ -125,29 +122,15 @@ export function createHub({
   data,
   web,
   version,
-  updater = null,
   bridge,
   listen = () => ({ status: () => 'off', lastPressed: () => null }),
   now = Date.now,
   log = (line) => console.log(`${new Date().toISOString()} ${line}`),
 }) {
   mkdirSync(data, { recursive: true });
-  const PLAN = join(data, 'plan.json');
-  const SEEN = join(data, 'tv.json');
   const SETTINGS = join(data, 'bridge.json');
-  const STORY_FILES = join(web, 'story-files.json');
-  const catalogue = JSON.parse(readFileSync(join(web, 'stories.json'), 'utf8'));
   const pairing = createPairing({ file: join(data, 'devices.json'), log });
   const fire = createFire({ file: join(data, 'fire.json'), now });
-
-  // What a TV said when it last asked for the calendar: its app version and the stories it knows
-  // (so the planner can warn when a booking needs a newer app).
-  let seen = null;
-  try {
-    seen = JSON.parse(readFileSync(SEEN, 'utf8'));
-  } catch {
-    // Not seen yet.
-  }
 
   // The bridge's settings: which entity plays each role, the fire's buttons, the hub's name.
   // (A "pairedOnly" kept from 0.5.0–0.5.1 is ignored: the calendar always needs a key now.)
@@ -176,19 +159,6 @@ export function createHub({
     },
   });
 
-  /** The calendar as saved; an empty one if there is none yet or the file is damaged. */
-  function readPlan() {
-    try {
-      return clean(JSON.parse(readFileSync(PLAN, 'utf8')), catalogue).plan;
-    } catch {
-      return { bookings: [] };
-    }
-  }
-  function savePlan(plan) {
-    if (existsSync(PLAN)) renameSync(PLAN, join(data, 'plan.previous.json'));
-    writeFileSync(PLAN, JSON.stringify(plan, null, 2) + '\n');
-  }
-
   /** A file under web/ (or another folder), never outside it. */
   function file(response, path, root = web) {
     let wanted;
@@ -205,28 +175,9 @@ export function createHub({
     }
   }
 
-  /**
-   * The preview's app: the fetched build, only the files its manifest lists. With none fetched,
-   * web/app/ (a local build, for working on the hub; never in the repository).
-   */
-  function appFile(response, path) {
-    const app = updater?.current();
-    if (!app) return file(response, `app/${path}`);
-    if (path === 'version.json') return json(response, 200, { app: app.version });
-    let name;
-    try {
-      name = decodeURIComponent(path);
-    } catch {
-      return send(response, 400, 'No.');
-    }
-    if (path === '' || path === 'index.html') name = app.manifest.entry;
-    if (!app.manifest.files.has(name)) return send(response, 404, 'Not found.');
-    file(response, name, app.dir);
-  }
-
-  // ---- The planner (through Home Assistant only) ----
+  // ---- The panel (through Home Assistant only) ----
   async function planner(request, response) {
-    if (!PLANNER_FROM.includes(addressOf(request))) return send(response, 403, 'Open the planner through Home Assistant.');
+    if (!PLANNER_FROM.includes(addressOf(request))) return send(response, 403, 'Open the Slowfire Hub panel through Home Assistant.');
     // Home Assistant passes the page on under its own address; the path that reaches us is ours.
     const url = new URL(request.url ?? '/', 'http://hub');
     const path = url.pathname.replace(/\/{2,}/g, '/');
@@ -235,20 +186,6 @@ export function createHub({
     // and we never say yes (no CORS on this port).
     if ((method === 'PUT' || method === 'POST') && !/^application\/json\b/.test(request.headers['content-type'] ?? '')) {
       return json(response, 415, { problems: ['Send JSON.'] });
-    }
-
-    if (path === '/api/plan' && method === 'GET') return json(response, 200, readPlan());
-    if (path === '/api/tv' && method === 'GET') return json(response, 200, seen ?? {});
-    if (path === '/api/plan' && method === 'PUT') {
-      const sent = await body(request, 200_000); // a calendar is a few kilobytes
-      if (sent === undefined) return json(response, 400, { problems: ['That was not a calendar.'] });
-      const { plan, problems } = clean(sent, catalogue);
-      // (holidays are the TV's own now: a booking of one is kept or removed, never added or changed)
-      problems.push(...heldBack(plan, readPlan(), catalogue));
-      if (problems.length) return json(response, 400, { problems });
-      savePlan(plan);
-      log(`calendar saved: ${plan.bookings.length} booking(s)`);
-      return json(response, 200, plan);
     }
 
     // TVs: waiting to pair (without their codes: the admin types the one on the TV), and paired.
@@ -325,7 +262,7 @@ export function createHub({
       }
     }
     if (path === '/api/ha/state' && method === 'GET') {
-      // The planner's test button: the state of an entity that could play the role.
+      // The panel's test button: the state of an entity that could play the role.
       const role = url.searchParams.get('role');
       const entity = url.searchParams.get('entity');
       if (!fits(role, entity)) return json(response, 400, { problems: ['That entity cannot play that role.'] });
@@ -338,9 +275,7 @@ export function createHub({
 
     if (method !== 'GET') return send(response, 405, 'Not allowed.');
     if (path === '/' || path === '/index.html') return file(response, 'planner/index.html');
-    if (path === '/stories.json') return file(response, 'stories.json');
     if (path.startsWith('/planner/')) return file(response, path.slice(1));
-    if (path.startsWith('/app/')) return appFile(response, path.slice('/app/'.length));
     send(response, 404, 'Not found.');
   }
 
@@ -348,6 +283,8 @@ export function createHub({
   const OPEN = { 'Access-Control-Allow-Origin': '*' };
   const PREFLIGHT = {
     ...OPEN,
+    // (X-Slowfire-Build-Key: a TV from before 0.9.0 sends it with /plan.json. It is still allowed,
+    // or the browser would refuse that ask; the hub reads it no more.)
     'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Slowfire-Build-Key',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Max-Age': '600',
@@ -397,35 +334,16 @@ export function createHub({
       if (!device) return json(response, 401, { problem: 'This TV is not paired (any more). Pair it again.' }, NO_KEY);
     }
 
+    // A paired TV says which app it is as it asks (?app=…): the panel shows it, and when the TV
+    // was last seen.
+    if (device) pairing.seen(device, url.searchParams.get('app'));
+
+    // The calendar left the hub in 0.9.0 (it is made in the Companion app and kept on each TV).
+    // A TV from before that (0.43) still asks: it gets an empty calendar, so it goes on with its
+    // own, without a fault.
     if (path === '/plan.json' && method === 'GET') {
       if (!device) return json(response, 401, { problem: 'Pair this TV first.' }, NO_KEY);
-      // The TV says which app it is and which stories it knows as it asks (?app=…&stories=…).
-      const app = url.searchParams.get('app');
-      if (device) pairing.seen(device, app);
-      if (app && /^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(app)) {
-        const stories = (url.searchParams.get('stories') ?? '')
-          .split(',')
-          .filter((id) => /^[a-z][a-z0-9-]{0,39}$/.test(id))
-          .slice(0, 100);
-        const changed = !seen || seen.app !== app || seen.stories?.join() !== stories.join();
-        seen = { app, stories, at: new Date().toISOString() };
-        if (changed) writeFileSync(SEEN, JSON.stringify(seen, null, 2) + '\n');
-        // The TV may send its app version's build key (contract-hub-pairing): it is handed to
-        // the updater and kept nowhere else. Never log it.
-        updater?.want(app, request.headers['x-slowfire-build-key']); // (fetched in the background if new; this answer does not wait)
-      }
-      // A TV whose app books holidays itself gets the calendar without the ones kept for older
-      // apps; an older app (or one that does not say) gets them as before, so keeps its Christmas.
-      return json(response, 200, planFor(readPlan(), catalogue, app), OPEN);
-    }
-    if ((path === '/stories.json' || path === '/story-files.json') && method === 'GET') {
-      if (!device) return json(response, 401, { problem: 'Pair this TV first.' }, NO_KEY);
-      if (path === '/stories.json') return json(response, 200, catalogue, OPEN);
-      try {
-        return send(response, 200, readFileSync(STORY_FILES), TYPES['.json'], OPEN);
-      } catch {
-        return json(response, 200, [], OPEN);
-      }
+      return json(response, 200, { bookings: [] }, OPEN);
     }
 
     // The fire, for paired TVs: how it is, and what happened since the TV last asked.
@@ -462,7 +380,7 @@ export function createHub({
       if (method !== 'GET') return send(response, 405, 'Not allowed.', undefined, OPEN);
       if (!device) return json(response, 401, { problem: 'Pair this TV first.' }, NO_KEY);
       const entity = Object.hasOwn(settings.roles, ha[1]) ? settings.roles[ha[1]] : null;
-      if (!entity) return json(response, 404, { problem: `Nothing is picked for "${ha[1]}" in the planner.` }, OPEN);
+      if (!entity) return json(response, 404, { problem: `Nothing is picked for "${ha[1]}" in the Slowfire Hub panel.` }, OPEN);
       try {
         return json(response, 200, await bridge.state(entity), OPEN);
       } catch (error) {

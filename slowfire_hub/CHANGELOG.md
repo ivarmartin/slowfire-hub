@@ -1,5 +1,12 @@
 # Changelog
 
+## Next (not released)
+
+- **The calendar left the hub.** From Slowfire 0.44 birthdays, get well and holidays are made in the Slowfire Companion app and kept on each TV. The hub books nothing: the Calendar view and its preview are gone, and the hub no longer fetches anything from builds.slowfire.tv. **Update your TVs to Slowfire 0.44 before this hub:** a TV on 0.43 gets an empty calendar from it.
+- Bookings made in the hub are not moved: make them again in the Companion app. The old calendar stays in the add-on's data, unread.
+- The **Slowfire** panel is now one page: TVs, Home Assistant (weather, snow, frost) and the fire with its buttons. Live triggers, the `slowfire_show` event, the blueprints and Home Assistant weather with the ground log work as before.
+- A TV's app version and when it was last seen now come from its fire (`/fire?app=`), so the panel shows them without a calendar.
+
 ## 0.8.1
 
 - **Blueprints**: four ready-made automations to import into Home Assistant, each sending the `slowfire_show` event so every paired TV plays a log, a surprise, water or a show: when something changes, when someone comes home, at sunset or sunrise, and at a time of day. Links are in the docs under **The fire**. The hub itself is unchanged.
