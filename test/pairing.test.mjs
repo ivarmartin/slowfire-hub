@@ -56,7 +56,9 @@ async function hub({ ha = homeAssistant(), token = 'ha-token', clock = Date.now 
   const bridge = createBridge({ base: 'http://supervisor/core/api', token, fetcher: ha.fetcher, now: clock });
   // Home Assistant's websocket, stood in for: the tests call `events.act` and `events.handle`.
   const events = {};
+  const moments = [];
   const h = createHub({
+    moment: (m) => moments.push(m),
     data,
     web: WEB,
     version: '0.5.0',
@@ -95,7 +97,7 @@ async function hub({ ha = homeAssistant(), token = 'ha-token', clock = Date.now 
     }
     return { status: r.status, json, headers: r.headers };
   };
-  return { tv: call(feed), admin: call(planner), data, lines, ha, events };
+  return { tv: call(feed), admin: call(planner), data, lines, ha, events, hub: h, moments };
 }
 
 /** Pair a TV all the way; returns its key and device id. */
@@ -332,4 +334,23 @@ test('the hub name: short, plain, in /health', async () => {
   const h = await hub();
   await h.admin('/api/bridge', { method: 'PUT', body: { name: 'Cabin\n by the lake, the one up north past the bridge' } });
   assert.equal((await h.tv('/health')).json.name, 'Cabin by the lake, the one up');
+});
+
+test('lights: a TV’s fire poll may carry its glow, scene and colour; every happening is a moment', async () => {
+  const h = await hub();
+  const { key, id } = await pair(h);
+  await h.tv('/fire?since=0&app=0.45.0', { key });
+  assert.equal(h.hub.glow.of(id), null, 'a TV that sends no glow has none');
+  await h.tv('/fire?since=0&app=0.45.0&glow=0.8&scene=aurora&rgb=FF8800', { key });
+  assert.deepEqual(h.hub.glow.of(id), { glow: 0.8, scene: 'aurora', rgb: 'ff8800' }, 'the first report is taken as it is');
+  await h.tv('/fire?glow=2&scene=Not%20a%20word&rgb=xyz', { key });
+  assert.equal(h.hub.glow.of(id).scene, 'aurora', 'nonsense is ignored');
+  // Unpaired: nothing is taken.
+  await h.tv('/fire?glow=0.1', {});
+  assert.equal(h.hub.glow.of('nobody'), null);
+
+  // Moments: from a TV, and from Home Assistant (a button or an automation).
+  await h.tv('/fire/log', { method: 'POST', key });
+  h.events.act('surprise', 'automation', { name: 'x' });
+  assert.deepEqual(h.moments.map((m) => [m.kind, m.from]), [['log', 'tv'], ['surprise', 'automation']]);
 });

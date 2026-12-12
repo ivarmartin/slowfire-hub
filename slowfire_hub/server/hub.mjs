@@ -20,6 +20,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
 import { ROLES, Unreachable, fits, isEntity } from './bridge.mjs';
 import { KINDS, createFire } from './fire.mjs';
+import { createGlow, glowOf } from './glow.mjs';
 import { ACTIONS, BUTTON_DOMAINS } from './ha-events.mjs';
 import { createPairing } from './pairing.mjs';
 import { createWeather } from './weather.mjs';
@@ -117,6 +118,8 @@ function button(sent) {
  *   to Home Assistant (ha-events.mjs); returns { status(), lastPressed(entity) }
  * @param {() => string} [o.sensors] how the sensors in Home Assistant are doing (sensors.mjs):
  *   off, none (no broker), connecting or connected
+ * @param {(happening: object) => void} [o.moment] each thing that happens to the fire (for Home
+ *   Assistant's event entity: sensors.mjs)
  * @param {() => number} [o.now]
  * @param {(line: string) => void} [o.log]
  */
@@ -127,6 +130,7 @@ export function createHub({
   bridge,
   listen = () => ({ status: () => 'off', lastPressed: () => null }),
   sensors = () => 'off',
+  moment = () => {},
   now = Date.now,
   log = (line) => console.log(`${new Date().toISOString()} ${line}`),
 }) {
@@ -134,6 +138,7 @@ export function createHub({
   const SETTINGS = join(data, 'bridge.json');
   const pairing = createPairing({ file: join(data, 'devices.json'), log });
   const fire = createFire({ file: join(data, 'fire.json'), now });
+  const glow = createGlow({ now });
 
   // The bridge's settings: which entity plays each role, the fire's buttons, the hub's name.
   // (A "pairedOnly" kept from 0.5.0–0.5.1 is ignored: the calendar always needs a key now.)
@@ -158,6 +163,7 @@ export function createHub({
     buttons: () => settings.buttons,
     act: (kind, from, { entity, name } = {}) => {
       const h = fire.act(kind, { from, name, source: entity });
+      if (h) moment(h);
       if (h) log(`the fire: ${kind}${h.result ? ` (${h.result})` : ''}${h.name ? ` "${h.name}"` : ''}, from ${entity ?? from}`);
     },
   });
@@ -353,6 +359,8 @@ export function createHub({
     // The fire, for paired TVs: how it is, and what happened since the TV last asked.
     if (path === '/fire' && method === 'GET') {
       if (!device) return json(response, 401, { problem: 'Pair this TV first.' }, NO_KEY);
+      // (A TV that sends how its fire looks, for lights in Home Assistant: glow.mjs.)
+      glow.report(device.id, glowOf(url.searchParams));
       return json(response, 200, fire.view(url.searchParams.get('since')), OPEN);
     }
     const toFire = /^\/fire\/([a-z]{1,20})$/.exec(path);
@@ -365,6 +373,7 @@ export function createHub({
       const sent = kind === 'show' ? await body(request, 1000) : undefined;
       const h = fire.act(kind, { from: 'tv', name: sent?.name, source: device.name });
       if (!h) return json(response, 400, { problem: 'A show needs a name (a word, a to z).' }, OPEN);
+      moment(h);
       const { seq, result, seed, name } = h;
       return json(response, 200, { seq, kind, ...(result ? { result } : {}), ...(seed !== undefined ? { seed } : {}), ...(name ? { name } : {}) }, OPEN);
     }
@@ -403,5 +412,5 @@ export function createHub({
       else response.end();
     });
 
-  return { planner: guard(planner), feed: guard(feed), pairing, fire, weather, settings: () => settings };
+  return { planner: guard(planner), feed: guard(feed), pairing, fire, glow, weather, settings: () => settings };
 }

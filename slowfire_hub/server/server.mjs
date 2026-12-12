@@ -78,12 +78,13 @@ const hub = createHub({
     events.start();
     return events;
   },
+  moment: (h) => sensors?.moment(h),
   sensors: () => (mqtt.connected() ? 'connected' : mqtt.found() === false ? 'none' : mqtt.status() === 'off' ? 'off' : 'connecting'),
 });
 sensors = createSensors({
   mqtt,
   file: `${DATA}/sensors.json`,
-  snapshot: () => ({ version, tvs: hub.pairing.devices(), fire: hub.fire.view(), last: hub.fire.last(), now: Date.now() }),
+  snapshot: () => ({ version, tvs: hub.pairing.devices().map((tv) => ({ ...tv, glow: hub.glow.of(tv.id) })), fire: hub.fire.view(), last: hub.fire.last(), now: Date.now() }),
   log,
 });
 sensors.start();

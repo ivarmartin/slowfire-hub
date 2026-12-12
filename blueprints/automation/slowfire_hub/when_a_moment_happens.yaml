@@ -1,0 +1,56 @@
+blueprint:
+  name: "Slowfire: when something happens to the fire"
+  description: >-
+    Do something in Home Assistant when a log is thrown on the Slowfire fire, a surprise or a show
+    plays, or water puts it out: from a TV's remote, a button or an automation. Needs the Slowfire
+    Hub add-on with the Mosquitto broker.
+  domain: automation
+  author: Slowfire
+  source_url: https://github.com/ivarmartin/slowfire-hub/blob/main/blueprints/automation/slowfire_hub/when_a_moment_happens.yaml
+  input:
+    moment:
+      name: The fire's moment
+      description: event.slowfire_moment
+      selector:
+        entity:
+          filter:
+            - integration: mqtt
+              domain: event
+    kinds:
+      name: When
+      default: [log, surprise, water, show]
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: A log is thrown
+              value: log
+            - label: A surprise
+              value: surprise
+            - label: Water puts the fire out
+              value: water
+            - label: A show plays
+              value: show
+    then:
+      name: Then
+      selector:
+        action: {}
+
+mode: queued
+max: 5
+
+triggers:
+  - trigger: state
+    entity_id: !input moment
+
+variables:
+  kinds: !input kinds
+
+conditions:
+  - condition: template
+    value_template: >-
+      {{ trigger.from_state is not none and trigger.from_state.state != 'unavailable'
+         and trigger.to_state.state not in ['unavailable', 'unknown']
+         and trigger.to_state.attributes.event_type in kinds }}
+
+actions: !input then

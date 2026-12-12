@@ -154,6 +154,23 @@ hub:
 
 It changes nothing. The one action it calls, `weather.get_forecasts`, only reads.
 
+### Lights: what a TV adds to its fire poll (proposed, for Engine)
+
+Nothing new to ask and no more polls: on the `GET /fire` it already sends every few seconds, a
+TV adds how its fire looks now. All optional and each on its own; a hub before this ignores them,
+and a value not in this shape is ignored.
+
+| Parameter | Shape | What |
+| --- | --- | --- |
+| `glow` | `0` to `1`, at most 4 decimals | how brightly the fire glows now (what a light near it would do) |
+| `scene` | a–z, 1 to 20 letters | the scene on screen: `dusk`, `night`, `aurora`… (names stay once shipped) |
+| `rgb` | 6 hex digits | the colour of the fire's light now |
+
+The hub (`glow.mjs`) smooths the glow (time constant 4 s), so a light follows without jumping
+between polls; a TV not heard for 20 s fades to 0 and loses its scene. It is kept in memory only
+and goes to Home Assistant as `sensor.slowfire_<tv>_glow` and `_scene` (2 % steps, at most once a
+second). No booking text, ever: that would reopen the question of encrypting the TV–phone link.
+
 ### Sensors, through MQTT (not released)
 
 `services: [mqtt:want]` in `config.yaml`. Home Assistant makes devices only for an integration or
@@ -165,7 +182,9 @@ one MQTT 3.1.1 connection (`mqtt.mjs`, no packages; the password is never logged
   `<node>` is `hub` or `tv_<the TV's id>`; unique ids `slowfire_<node>_<object>`; each TV's device
   is `via_device` the hub's;
 - **states**, retained: `slowfire/<node>/<object>/state` (and `/attributes`), sent when they
-  change, checked every 10 seconds;
+  change, checked every second (only the glow moves that often);
+- **the moment**: an `event` entity; `slowfire/hub/moment/event` gets `{ "event_type", "from",
+  "result"?, "show"? }` for each happening (not retained: an event);
 - **availability**: `slowfire/hub/status`, `online`, with a last will `offline` (and `offline`
   sent on a clean stop);
 - it listens to `homeassistant/status`: `online` (Home Assistant started) sends everything again;
@@ -185,7 +204,7 @@ requests with a key send `Authorization: Bearer <key>`.
 | ------------------------------------------------ | ------------------------------------- | ----------------------------------------------------------------- |
 | `GET /health`                                    | anyone                                | `{ "hub": "slowfire", "ok": true, "version", "api": 2, "name" }`  |
 | `POST /pair`, `GET /pair/<request>`              | anyone                                | ask to pair; wait for the answer (the key is handed out once)     |
-| `GET /fire?since=<seq>&app=<version>`            | paired TVs                            | the fuel now and what happened since; `app` (from TV 0.44) is shown in the panel |
+| `GET /fire?since=<seq>&app=<version>`            | paired TVs                            | the fuel now and what happened since; `app` (from TV 0.44) is shown in the panel; and (proposed, not yet sent by a TV) `glow`, `scene`, `rgb`, below |
 | `POST /fire/log`, `/surprise`, `/water`, `/show` | paired TVs                            | from a TV's remote (at most 5 a second per TV)                    |
 | `GET /ha/state/<role>`                           | paired TVs                            | the state of the entity picked for `weather`, `snow` or `frost`    |
 | `GET /weather.json?ground=1`                     | paired TVs                            | Home Assistant's weather in the forecast service's shape, with the hub's ground log (below) |

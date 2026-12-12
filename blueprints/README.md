@@ -1,8 +1,9 @@
 # Blueprints for the Slowfire Hub
 
-Ready-made automations that send the hub's `slowfire_show` event (see the add-on's docs, **The
-fire**), so every paired TV plays a log, a surprise, water or a show by its name. Each is plain
-Home Assistant: the hub needs nothing new for them.
+Ready-made automations. Each is plain Home Assistant, yours once imported.
+
+**Shows** send the hub's `slowfire_show` event (see the add-on's docs, **The fire**), so every
+paired TV plays a log, a surprise, water or a show by its name. The hub needs nothing new for them.
 
 | Blueprint | What it does |
 | --- | --- |
@@ -10,6 +11,15 @@ Home Assistant: the hub needs nothing new for them.
 | [someone_comes_home.yaml](automation/slowfire_hub/someone_comes_home.yaml) | A person comes home: a log on the fire (or anything else). |
 | [at_the_sun.yaml](automation/slowfire_hub/at_the_sun.yaml) | Sunset or sunrise, earlier or later: a show. |
 | [at_a_time.yaml](automation/slowfire_hub/at_a_time.yaml) | A time of day, on the days you pick: a show. |
+
+**Lights** (not released) read the hub's sensors, so they need the Mosquitto broker add-on (see
+the add-on's docs, **Sensors in Home Assistant**). The hub changes no light itself: these do.
+
+| Blueprint | What it does |
+| --- | --- |
+| [glow_on_a_light.yaml](automation/slowfire_hub/glow_on_a_light.yaml) | A light glows with a TV's fire, in its colour or warm white, and goes out with it. |
+| [room_follows_the_scene.yaml](automation/slowfire_hub/room_follows_the_scene.yaml) | When a TV's scene changes, the room's lights slowly take its colour. |
+| [when_a_moment_happens.yaml](automation/slowfire_hub/when_a_moment_happens.yaml) | A log, a surprise, water or a show: do whatever you choose. |
 
 To import one: **Settings → Automations & scenes → Blueprints → Import
 blueprint**, and paste its link, for example

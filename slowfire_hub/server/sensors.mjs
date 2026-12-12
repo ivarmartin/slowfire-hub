@@ -13,6 +13,11 @@
 //   when, from where in its attributes, never a TV's or entity's own name), Paired TVs, TVs online.
 // - Each TV (its name from the panel): Online (seen in the last 90 seconds), App version, Last
 //   seen. Its unique ids come from the hub's id for the TV, so renaming it keeps them.
+// Lights (step two): each TV's Glow (%, in steps of 2, with its light's colour) and Scene, once its
+// Slowfire sends them (glow.mjs); and the hub's Moment, an event entity that fires for everything
+// that happens to the fire. The hub drives no light itself: blueprints do, as automations of
+// your own. (The glow can change every second: it has no state_class, so Home Assistant keeps no
+// long-term statistics of it; DOCS says how to keep it out of the history too.)
 // No booking text, place, address or key ever goes in an entity. (Booking texts would reopen the
 // question of encrypting the TV–phone link: Martin, 12 Dec.)
 //
@@ -24,7 +29,7 @@ export const PREFIX = 'homeassistant';
 export const BASE = 'slowfire';
 export const AVAILABILITY = `${BASE}/hub/status`;
 export const ONLINE_MS = 90_000;
-const TICK_MS = 10_000;
+const TICK_MS = 1000; // (only what changed is sent; the glow moves, the rest seldom)
 const HUB = 'hub';
 
 /** A part of an entity id: a–z, 0–9 and _, from a name (empty when nothing is left). */
@@ -36,6 +41,11 @@ export const slug = (text) =>
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '')
     .slice(0, 40);
+
+/** The kinds of moment the event entity knows (the fire's happenings, for now). */
+export const MOMENTS = ['log', 'surprise', 'water', 'show'];
+/** "ff8800" as [255, 136, 0], the shape light.turn_on takes for rgb_color. */
+const rgbOf = (hex) => [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
 /** A TV's node in topics: its id, which is base64url (MQTT and Home Assistant accept - and _). */
 const node = (id) => `tv_${id}`;
@@ -59,7 +69,7 @@ export function entitiesOf({ version, tvs, fire, last, now }) {
       config: {
         ...config,
         unique_id: `slowfire_${nodeId}_${object}`,
-        state_topic: `${BASE}/${key}/state`,
+        state_topic: `${BASE}/${key}/${component === 'event' ? 'event' : 'state'}`,
         ...(attributes !== undefined ? { json_attributes_topic: `${BASE}/${key}/attributes` } : {}),
         availability_topic: AVAILABILITY,
         device,
@@ -78,6 +88,7 @@ export function entitiesOf({ version, tvs, fire, last, now }) {
     last ? { at: new Date(last.at).toISOString(), from: last.from, ...(last.result ? { result: last.result } : {}), ...(last.name ? { show: last.name } : {}) } : {},
   );
   add(HUB, 'tvs_paired', 'sensor', hubDevice, { name: 'Paired TVs', default_entity_id: 'sensor.slowfire_tvs_paired', state_class: 'measurement', icon: 'mdi:television' }, String(tvs.length));
+  add(HUB, 'moment', 'event', hubDevice, { name: 'Moment', default_entity_id: 'event.slowfire_moment', event_types: [...MOMENTS], icon: 'mdi:fire' }, undefined);
   add(HUB, 'tvs_online', 'sensor', hubDevice, { name: 'TVs online', default_entity_id: 'sensor.slowfire_tvs_online', state_class: 'measurement', icon: 'mdi:television-play' }, String(tvs.filter(online).length));
 
   for (const tv of tvs) {
@@ -88,6 +99,17 @@ export function entitiesOf({ version, tvs, fire, last, now }) {
     add(nodeId, 'app_version', 'sensor', device, { name: 'App version', default_entity_id: `sensor.slowfire_${name}_app_version`, entity_category: 'diagnostic', icon: 'mdi:package-variant' }, tv.app ?? 'unknown');
     // (To the minute: a TV asks every few seconds, and Home Assistant need not hear each one.)
     const seen = tv.lastSeen ? new Date(Math.floor(Date.parse(tv.lastSeen) / 60_000) * 60_000).toISOString() : 'None';
+    const look = tv.glow ?? null;
+    add(
+      nodeId,
+      'glow',
+      'sensor',
+      device,
+      { name: 'Glow', default_entity_id: `sensor.slowfire_${name}_glow`, unit_of_measurement: '%', icon: 'mdi:lightbulb-on-outline' },
+      String(look ? Math.round(look.glow * 50) * 2 : 0),
+      { rgb: look?.rgb ? rgbOf(look.rgb) : null },
+    );
+    add(nodeId, 'scene', 'sensor', device, { name: 'Scene', default_entity_id: `sensor.slowfire_${name}_scene`, icon: 'mdi:image-filter-hdr' }, look?.scene ?? 'none', { rgb: look?.rgb ? rgbOf(look.rgb) : null });
     add(nodeId, 'last_seen', 'sensor', device, { name: 'Last seen', default_entity_id: `sensor.slowfire_${name}_last_seen`, device_class: 'timestamp', entity_category: 'diagnostic' }, seen);
   }
   return list;
@@ -123,7 +145,10 @@ export function createSensors({ mqtt, snapshot, file, log = () => {} }) {
     if (!mqtt.connected()) return;
     const now = snapshot();
     const entities = entitiesOf(now);
-    mqtt.publish(AVAILABILITY, 'online', { retain: true });
+    if (states.get(AVAILABILITY) !== 'online') {
+      mqtt.publish(AVAILABILITY, 'online', { retain: true });
+      states.set(AVAILABILITY, 'online');
+    }
     for (const e of entities) {
       const topic = configTopic(e);
       const config = JSON.stringify(e.config);
@@ -136,7 +161,7 @@ export function createSensors({ mqtt, snapshot, file, log = () => {} }) {
         mqtt.publish(t, payload, { retain: true });
         states.set(t, payload);
       };
-      put(e.config.state_topic, e.state);
+      if (e.state !== undefined) put(e.config.state_topic, e.state);
       if (e.config.json_attributes_topic) put(e.config.json_attributes_topic, JSON.stringify(e.attributes));
     }
     // TVs no longer paired: their entities go (an empty retained config removes them), and so
@@ -146,9 +171,11 @@ export function createSensors({ mqtt, snapshot, file, log = () => {} }) {
     for (const id of gone) {
       for (const e of entitiesOf({ ...now, tvs: [{ id, name: 'gone', lastSeen: null, app: null }] }).filter((x) => x.key.startsWith(`${node(id)}/`))) {
         mqtt.publish(configTopic(e), '', { retain: true });
-        mqtt.publish(e.config.state_topic, '', { retain: true });
+        for (const t of [e.config.state_topic, e.config.json_attributes_topic].filter(Boolean)) {
+          mqtt.publish(t, '', { retain: true });
+          states.delete(t);
+        }
         published.delete(configTopic(e));
-        states.delete(e.config.state_topic);
       }
       log(`Home Assistant: the entities of a removed TV are gone`);
     }
@@ -184,5 +211,11 @@ export function createSensors({ mqtt, snapshot, file, log = () => {} }) {
       if (topic === `${PREFIX}/status` && payload === 'online') fresh();
     },
     sync,
+    /** Something happened to the fire: Home Assistant's Moment fires (not kept: an event). */
+    moment(h) {
+      if (!h || !MOMENTS.includes(h.kind) || !mqtt.connected()) return;
+      const payload = { event_type: h.kind, from: h.from, ...(h.result ? { result: h.result } : {}), ...(h.name ? { show: h.name } : {}) };
+      mqtt.publish(`${BASE}/${HUB}/moment/event`, JSON.stringify(payload));
+    },
   };
 }

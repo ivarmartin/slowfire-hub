@@ -51,10 +51,18 @@ test('the hub and each TV: their entities, devices and states', () => {
   });
   const by = Object.fromEntries(list.map((e) => [e.key, e]));
   assert.deepEqual(Object.keys(by), [
-    'hub/fire', 'hub/last_happening', 'hub/tvs_paired', 'hub/tvs_online',
-    'tv_AbC-1_x/online', 'tv_AbC-1_x/app_version', 'tv_AbC-1_x/last_seen',
-    'tv_zz/online', 'tv_zz/app_version', 'tv_zz/last_seen',
+    'hub/fire', 'hub/last_happening', 'hub/tvs_paired', 'hub/moment', 'hub/tvs_online',
+    'tv_AbC-1_x/online', 'tv_AbC-1_x/app_version', 'tv_AbC-1_x/glow', 'tv_AbC-1_x/scene', 'tv_AbC-1_x/last_seen',
+    'tv_zz/online', 'tv_zz/app_version', 'tv_zz/glow', 'tv_zz/scene', 'tv_zz/last_seen',
   ]);
+  // Lights: the moment is an event entity (no state); a TV that sends no glow has 0 and no scene.
+  assert.equal(by['hub/moment'].component, 'event');
+  assert.equal(by['hub/moment'].state, undefined);
+  assert.equal(by['hub/moment'].config.state_topic, 'slowfire/hub/moment/event');
+  assert.deepEqual(by['hub/moment'].config.event_types, ['log', 'surprise', 'water', 'show']);
+  assert.equal(by['tv_zz/glow'].state, '0');
+  assert.equal(by['tv_zz/scene'].state, 'none');
+  assert.equal(by['tv_zz/glow'].config.state_class, undefined, 'no long-term statistics of the glow');
   assert.equal(by['hub/fire'].state, '67');
   assert.equal(by['hub/last_happening'].state, 'show');
   assert.deepEqual(by['hub/last_happening'].attributes, { at: new Date(T0 - 5000).toISOString(), from: 'automation', show: 'aurora' });
@@ -104,7 +112,7 @@ test('on connect: availability, every config and state, retained; then only what
 
   mqtt.sent = [];
   sensors.sync();
-  assert.deepEqual(mqtt.sent, [[AVAILABILITY, 'online']], 'nothing changed: only availability');
+  assert.deepEqual(mqtt.sent, [], 'nothing changed: nothing sent');
 
   state.fire = { fuel: 0.4 };
   state.tvs = [{ ...state.tvs[0], name: 'Living room' }];
@@ -163,4 +171,30 @@ test('not connected: nothing is sent, nothing is lost (it all goes on connect)',
   mqtt.up = true;
   sensors.connected();
   assert.equal(mqtt.retained.get('slowfire/hub/tvs_paired/state'), '0');
+});
+
+test('glow and scene: in steps of 2 %, with the colour as Home Assistant takes it', () => {
+  const list = entitiesOf({ version: '1', tvs: [{ ...tv('a', 'TV', 1000), glow: { glow: 0.637, scene: 'aurora', rgb: 'ff8800' } }], fire: { fuel: 1 }, last: null, now: T0 });
+  const by = Object.fromEntries(list.map((e) => [e.key, e]));
+  assert.equal(by['tv_a/glow'].state, '64');
+  assert.deepEqual(by['tv_a/glow'].attributes, { rgb: [255, 136, 0] });
+  assert.equal(by['tv_a/scene'].state, 'aurora');
+  assert.equal(by['tv_a/glow'].config.default_entity_id, 'sensor.slowfire_tv_glow');
+});
+
+test('a moment: an event, not kept; only for what the fire knows, and only when connected', () => {
+  const { mqtt, sensors } = setup({ version: '1', tvs: [], fire: { fuel: 1 }, last: null });
+  sensors.connected();
+  mqtt.sent = [];
+  sensors.moment({ kind: 'show', from: 'automation', name: 'aurora', source: 'automation.x', seq: 4 });
+  sensors.moment({ kind: 'log', from: 'tv', result: 'full' });
+  sensors.moment({ kind: 'nonsense' });
+  assert.deepEqual(mqtt.sent, [
+    ['slowfire/hub/moment/event', JSON.stringify({ event_type: 'show', from: 'automation', show: 'aurora' })],
+    ['slowfire/hub/moment/event', JSON.stringify({ event_type: 'log', from: 'tv', result: 'full' })],
+  ]);
+  assert.ok(!mqtt.retained.has('slowfire/hub/moment/event'), 'not retained');
+  mqtt.up = false;
+  sensors.moment({ kind: 'water', from: 'tv' });
+  assert.equal(mqtt.sent.length, 2);
 });

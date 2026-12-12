@@ -9,13 +9,22 @@ import { test } from 'node:test';
 const DIR = new URL('../blueprints/automation/slowfire_hub/', import.meta.url);
 const files = readdirSync(DIR).filter((name) => name.endsWith('.yaml'));
 
-test('there are blueprints, each an automation that sends slowfire_show, from its own address', () => {
-  assert.ok(files.length >= 4);
+// Two kinds: shows (they send slowfire_show) and lights (they read the hub's sensors through MQTT
+// and change only lights, or do what you choose; the hub itself drives nothing).
+const LIGHTS = ['glow_on_a_light.yaml', 'room_follows_the_scene.yaml', 'when_a_moment_happens.yaml'];
+
+test('there are blueprints, each an automation from its own address; shows send slowfire_show', () => {
+  assert.ok(files.length >= 7);
+  for (const name of LIGHTS) assert.ok(files.includes(name), name);
   for (const name of files) {
     const text = readFileSync(new URL(name, DIR), 'utf8');
     assert.match(text, /^blueprint:\n/m, name);
     assert.match(text, /^  domain: automation$/m, name);
-    assert.match(text, /^  - event: slowfire_show\n    event_data:\n      name: !input name$/m, name);
+    if (!LIGHTS.includes(name)) assert.match(text, /^  - event: slowfire_show\n    event_data:\n      name: !input name$/m, name);
+    else {
+      assert.match(text, /integration: mqtt/, `${name} picks the hub's entities`);
+      for (const [, action] of text.matchAll(/^\s*- action: (\S+)$/gm)) assert.match(action, /^light\.turn_(on|off)$/, `${name}: only lights`);
+    }
     assert.ok(
       text.includes(`source_url: https://github.com/ivarmartin/slowfire-hub/blob/main/blueprints/automation/slowfire_hub/${name}\n`),
       `${name} points at itself`,

@@ -1,0 +1,100 @@
+blueprint:
+  name: "Slowfire: a light glows with the fire"
+  description: >-
+    A light follows how brightly a Slowfire TV's fire glows, in the fire's colour or warm white,
+    and goes out with it. Needs the Slowfire Hub add-on with the Mosquitto broker, and a Slowfire
+    on the TV that sends its glow.
+  domain: automation
+  author: Slowfire
+  source_url: https://github.com/ivarmartin/slowfire-hub/blob/main/blueprints/automation/slowfire_hub/glow_on_a_light.yaml
+  input:
+    glow:
+      name: The TV's glow
+      description: "sensor.slowfire_<your TV>_glow"
+      selector:
+        entity:
+          filter:
+            - integration: mqtt
+              domain: sensor
+    light:
+      name: Light
+      selector:
+        target:
+          entity:
+            - domain: light
+    lowest:
+      name: Dimmest
+      description: How bright the light is when the fire only just glows.
+      default: 5
+      selector:
+        number:
+          min: 1
+          max: 100
+          unit_of_measurement: "%"
+    brightest:
+      name: Brightest
+      description: How bright the light is when the fire glows its most.
+      default: 60
+      selector:
+        number:
+          min: 1
+          max: 100
+          unit_of_measurement: "%"
+    colour:
+      name: Colour
+      default: fire
+      selector:
+        select:
+          options:
+            - label: The fire's own
+              value: fire
+            - label: Warm white
+              value: warm
+
+# (A new glow cuts short the light's last change: the light follows the latest.)
+mode: restart
+
+triggers:
+  - trigger: state
+    entity_id: !input glow
+
+conditions:
+  - condition: template
+    value_template: "{{ trigger.to_state.state not in ['unavailable', 'unknown'] }}"
+
+variables:
+  glow_entity: !input glow
+  lowest: !input lowest
+  brightest: !input brightest
+  colour: !input colour
+  level: "{{ states(glow_entity) | float(0) }}"
+  rgb: "{{ state_attr(glow_entity, 'rgb') }}"
+  brightness: "{{ (lowest + (brightest - lowest) * level / 100) | round(0) | int }}"
+
+actions:
+  - choose:
+      - conditions:
+          - condition: template
+            value_template: "{{ level <= 0 }}"
+        sequence:
+          - action: light.turn_off
+            target: !input light
+            data:
+              transition: 2
+      - conditions:
+          - condition: template
+            value_template: "{{ colour == 'fire' and rgb is list and rgb | count == 3 }}"
+        sequence:
+          - action: light.turn_on
+            target: !input light
+            data:
+              brightness_pct: "{{ brightness }}"
+              rgb_color: "{{ rgb }}"
+              transition: 1
+    default:
+      - action: light.turn_on
+        target: !input light
+        data:
+          brightness_pct: "{{ brightness }}"
+          color_temp_kelvin: 2200
+          transition: 1

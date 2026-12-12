@@ -126,10 +126,30 @@ whether the sensors are connected. Without Mosquitto there are no sensors; every
 | `binary_sensor.slowfire_<tv>_online`   | each TV: on while its Slowfire app is running               |
 | `sensor.slowfire_<tv>_app_version`     | each TV: its Slowfire version (from 0.44)                   |
 | `sensor.slowfire_<tv>_last_seen`       | each TV: when it last asked, to the minute                  |
+| `sensor.slowfire_<tv>_glow`            | each TV: how brightly its fire glows, 0–100 % in steps of 2, smoothed; its light's colour in `rgb` |
+| `sensor.slowfire_<tv>_scene`           | each TV: the scene it shows (`dusk`, `night`, `aurora`…; `none`), with its colour in `rgb` |
+| `event.slowfire_moment`                | fires for each log, surprise, water and show, from a TV, a button or an automation (`event_type`; `from`; `result`; `show`) |
 
 `<tv>` is the TV's name when its sensors first appeared, in lower case (`The Frame`: `the_frame`). Renaming a
 TV in the panel renames its device, and its entities keep their ids. Removing a TV removes its
 device and entities. These names stay as they are: build automations on them.
+
+Glow and scene need a Slowfire on the TV that sends them (not yet); until then they stay at 0 and
+`none`. The moment works now.
+
+**Lights.** The hub changes no light: the blueprints do, as automations of your own (see the
+blueprints' README): a light that glows with the fire, the room following the scene, and
+anything you like when something happens to the fire.
+
+**History.** The glow can change every second while a TV plays. It keeps no long-term statistics,
+but Home Assistant's history records every change. To keep it out, add to `configuration.yaml`:
+
+```yaml
+recorder:
+  exclude:
+    entity_globs:
+      - sensor.slowfire_*_glow
+```
 
 They come back by themselves when Home Assistant or the hub restarts. While the hub is stopped
 they show *unavailable*. No booking, place, address or key is ever in them.
