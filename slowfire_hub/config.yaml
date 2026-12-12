@@ -23,6 +23,10 @@ ports_description:
 # fire and reads the entities picked for TVs (it never changes anything), so a TV never needs a
 # Home Assistant token.
 homeassistant_api: true
+# Home Assistant's MQTT broker (the Mosquitto add-on), when there is one: the hub and each paired TV
+# show up as devices with sensors (MQTT discovery). Without it, no sensors; everything else works.
+services:
+  - mqtt:want
 # The preview's app that hubs before 0.9.0 fetched (in /data/app) is never used again, so backups
 # leave it out.
 # (Supervisor matches each glob with Python's PurePath.match against the full path of every

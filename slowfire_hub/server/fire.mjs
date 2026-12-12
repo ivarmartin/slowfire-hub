@@ -8,7 +8,8 @@
 //   do not start again;
 // - water puts the fire out (fuel 0); a surprise leaves the fuel alone.
 //
-// Kept in the data folder as fire.json ({ fuel, at, lastLog, seq }), written after every change
+// Kept in the data folder as fire.json ({ fuel, at, lastLog, seq, last }: last is the last
+// happening, for Home Assistant's sensor), written after every change
 // and at most once a minute otherwise. What happened (logs, surprises, water, shows) is kept in
 // memory for ten minutes, the last twenty, so the TVs can each play it.
 import { randomInt } from 'node:crypto';
@@ -26,8 +27,14 @@ export const KINDS = ['log', 'surprise', 'water', 'show'];
 /** A show's name: the first word, a–z, at most 20 letters; null if there is none. */
 export const showName = (name) => /[a-z]+/.exec(String(name ?? '').toLowerCase())?.[0].slice(0, 20) ?? null;
 
+/** The last happening as kept in fire.json (for Home Assistant's sensor), or null. */
+const lastOf = (h) =>
+  h && KINDS.includes(h.kind) && Number.isFinite(h.at)
+    ? { kind: h.kind, at: h.at, from: ['tv', 'button', 'automation'].includes(h.from) ? h.from : 'tv', ...(typeof h.result === 'string' ? { result: h.result } : {}), ...(h.kind === 'show' && showName(h.name) ? { name: showName(h.name) } : {}) }
+    : null;
+
 export function createFire({ file, now = Date.now, seed = () => randomInt(0, 2 ** 32) }) {
-  let fire = { fuel: 1, at: now(), lastLog: null, seq: 0 };
+  let fire = { fuel: 1, at: now(), lastLog: null, seq: 0, last: null };
   try {
     const saved = JSON.parse(readFileSync(file, 'utf8'));
     if (Number.isFinite(saved.fuel) && Number.isFinite(saved.at)) {
@@ -36,6 +43,7 @@ export function createFire({ file, now = Date.now, seed = () => randomInt(0, 2 *
         at: saved.at,
         lastLog: Number.isFinite(saved.lastLog) ? saved.lastLog : null,
         seq: Number.isSafeInteger(saved.seq) && saved.seq >= 0 ? saved.seq : 0,
+        last: lastOf(saved.last),
       };
     }
   } catch {
@@ -86,11 +94,15 @@ export function createFire({ file, now = Date.now, seed = () => randomInt(0, 2 *
         if (!h.name) return null;
       }
       h.seq = ++fire.seq;
+      fire.last = lastOf(h);
       happened.push(h);
       happened = happened.slice(-KEEP_COUNT);
       save();
       return h;
     },
+
+    /** The last thing that happened to the fire (kept across restarts), or null. */
+    last: () => fire.last,
 
     /**
      * The fire now, and (with `since`) what happened after that seq. For TVs, without the

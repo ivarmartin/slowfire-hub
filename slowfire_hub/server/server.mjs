@@ -9,15 +9,22 @@
 // listening for the fire's buttons and the slowfire_show event (ha-events.mjs). The one service it
 // calls only reads: the weather's hourly forecast (weather.mjs).
 //
+// Sensors in Home Assistant (sensors.mjs) go through Home Assistant's MQTT broker, the Mosquitto
+// add-on: the Supervisor says where it is and gives the hub its own login (services: mqtt:want in
+// config.yaml). Without Mosquitto there are no sensors; everything else works.
+//
 // For working on the hub without Home Assistant: HUB_DATA (the data folder), HUB_PLANNER_PORT,
 // HUB_FEED_PORT, HUB_HA_API and HUB_HA_WS (stand-ins for http://supervisor/core/api and ws://supervisor/core/websocket; the
-// token in SUPERVISOR_TOKEN).
+// token in SUPERVISOR_TOKEN), HUB_MQTT (a broker, mqtt://user:password@host:port, in place of the
+// Supervisor's).
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { createBridge } from './bridge.mjs';
 import { createHaEvents } from './ha-events.mjs';
 import { createHub } from './hub.mjs';
+import { createMqtt } from './mqtt.mjs';
+import { createSensors } from './sensors.mjs';
 
 const WEB = fileURLToPath(new URL('../web', import.meta.url));
 const DATA = process.env.HUB_DATA ?? fileURLToPath(new URL('../../data', import.meta.url));
@@ -36,6 +43,30 @@ const bridge = createBridge({ base: process.env.HUB_HA_API ?? 'http://supervisor
 if (!token) console.log('No Home Assistant access (no SUPERVISOR_TOKEN): paired TVs cannot reach Home Assistant.');
 
 const log = (line) => console.log(`${new Date().toISOString()} ${line}`);
+
+/** Where Home Assistant's broker is, and the hub's login there; null when there is none. */
+async function broker() {
+  if (process.env.HUB_MQTT) {
+    const u = new URL(process.env.HUB_MQTT);
+    return { host: u.hostname, port: Number(u.port || 1883), ssl: u.protocol === 'mqtts:', username: decodeURIComponent(u.username), password: decodeURIComponent(u.password) };
+  }
+  if (!token) return null;
+  const response = await fetch('http://supervisor/services/mqtt', { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10_000) });
+  if (!response.ok) return null; // (no Mosquitto add-on: the Supervisor has no MQTT service to give)
+  const { data } = await response.json();
+  if (!data?.host) return null;
+  return { host: data.host, port: Number(data.port) || 1883, ssl: Boolean(data.ssl), username: data.username, password: data.password };
+}
+let sensors = null;
+const mqtt = createMqtt({
+  broker,
+  clientId: 'slowfire_hub',
+  will: { topic: 'slowfire/hub/status', payload: 'offline', retain: true },
+  onConnect: () => sensors?.connected(),
+  onMessage: (topic, payload) => sensors?.message(topic, payload),
+  log,
+});
+
 const hub = createHub({
   data: DATA,
   web: WEB,
@@ -47,11 +78,24 @@ const hub = createHub({
     events.start();
     return events;
   },
+  sensors: () => (mqtt.connected() ? 'connected' : mqtt.found() === false ? 'none' : mqtt.status() === 'off' ? 'off' : 'connecting'),
 });
+sensors = createSensors({
+  mqtt,
+  file: `${DATA}/sensors.json`,
+  snapshot: () => ({ version, tvs: hub.pairing.devices(), fire: hub.fire.view(), last: hub.fire.last(), now: Date.now() }),
+  log,
+});
+sensors.start();
 hub.weather.start(); // (reads Home Assistant only while a TV asks, or keeps a ground log)
 createServer(hub.planner).listen(PLANNER_PORT, () => console.log(`Slowfire Hub ${version}. Panel on port ${PLANNER_PORT}`));
 createServer(hub.feed).listen(FEED_PORT, () => console.log(`Feed for TVs on port ${FEED_PORT}`));
 
 // Stop at once when Home Assistant stops the app (as the only program in its container, Node
 // would otherwise ignore the request and be killed after a wait).
-for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => process.exit(0));
+// (First the sensors say the hub is going: its entities show unavailable.)
+for (const signal of ['SIGTERM', 'SIGINT'])
+  process.on(signal, () => {
+    sensors.stop();
+    setTimeout(() => process.exit(0), 200);
+  });

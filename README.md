@@ -154,6 +154,28 @@ hub:
 
 It changes nothing. The one action it calls, `weather.get_forecasts`, only reads.
 
+### Sensors, through MQTT (not released)
+
+`services: [mqtt:want]` in `config.yaml`. Home Assistant makes devices only for an integration or
+for MQTT discovery, and the hub is an add-on, so with the Mosquitto add-on installed the hub asks
+the Supervisor (`GET http://supervisor/services/mqtt`) for the broker and its own login, and keeps
+one MQTT 3.1.1 connection (`mqtt.mjs`, no packages; the password is never logged). `sensors.mjs`:
+
+- **discovery**, retained: `homeassistant/<component>/slowfire_<node>/<object>/config`, where
+  `<node>` is `hub` or `tv_<the TV's id>`; unique ids `slowfire_<node>_<object>`; each TV's device
+  is `via_device` the hub's;
+- **states**, retained: `slowfire/<node>/<object>/state` (and `/attributes`), sent when they
+  change, checked every 10 seconds;
+- **availability**: `slowfire/hub/status`, `online`, with a last will `offline` (and `offline`
+  sent on a clean stop);
+- it listens to `homeassistant/status`: `online` (Home Assistant started) sends everything again;
+- a removed TV: an empty retained config and state for each of its entities. `sensors.json`
+  keeps which TVs were published, so one removed while the hub was off goes too.
+
+Entity ids are asked for with `default_entity_id` in discovery (to be confirmed on Martin's Home
+Assistant before release: a version that does not read it names them from the device and entity
+names instead).
+
 ## The feed (port 8765)
 
 TVs reach the hub on port 8765 on the home network. All answers allow any origin (CORS), and
@@ -214,7 +236,9 @@ All in the add-on's data folder (`/data`), and in Home Assistant's backups:
   are kept only by the TVs);
 - `bridge.json`, the picked entities and buttons and the hub's name;
 - `fire.json`, the fire;
-- `ground.json`, the ground log kept with Home Assistant weather, while a TV asks for it.
+- `ground.json`, the ground log kept with Home Assistant weather, while a TV asks for it;
+- `sensors.json`, the TVs whose sensors are in Home Assistant (to remove those of a TV removed
+  while the hub was off).
 
 A hub before 0.9.0 also kept `plan.json` and `plan.previous.json` (the calendar), `tv.json` and
 `app/` (the preview's app, not in backups). They are left where they are and never read. The

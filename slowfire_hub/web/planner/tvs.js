@@ -187,10 +187,19 @@ const CONNECTION = {
   down: ['not reachable', 'bad'],
   off: ['no access (see the add-on\'s log)', 'bad'],
 };
+const SENSORS = {
+  connected: ['✓ the hub and each TV are devices (MQTT)', 'ok'],
+  connecting: ['connecting to the MQTT broker…', ''],
+  none: ['none: install the Mosquitto broker add-on for them', ''],
+  off: ['off', ''],
+};
 function drawBridge() {
   const [text, kind] = CONNECTION[bridge.connection] ?? CONNECTION.off;
   $('ha-state').textContent = text;
   $('ha-state').className = `state ${kind}`;
+  const [sensorsText, sensorsKind] = SENSORS[bridge.sensors] ?? SENSORS.off;
+  $('sensors-state').textContent = sensorsText;
+  $('sensors-state').className = `state ${sensorsKind}`;
   if (document.activeElement !== $('hub-name')) $('hub-name').value = bridge.name;
   drawRoles();
   drawButtons();

@@ -1,5 +1,9 @@
 # Changelog
 
+## Next (not released)
+
+- **Sensors in Home Assistant.** With the Mosquitto broker add-on, the hub and each paired TV show up as devices: the fire's fuel, the last thing that happened to it, how many TVs are paired and online, and for each TV whether it is on, its Slowfire version and when it was last seen. They come back by themselves after a restart. The add-on now asks for Home Assistant's MQTT service.
+
 ## 0.9.0
 
 - **The calendar left the hub.** From Slowfire 0.44 birthdays, get well and holidays are made in the Slowfire Companion app and kept on each TV. The hub books nothing: the Calendar view and its preview are gone, and the hub no longer fetches anything from builds.slowfire.tv. **Update your TVs to Slowfire 0.44 before this hub:** a TV on 0.43 gets an empty calendar from it.

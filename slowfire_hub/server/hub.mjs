@@ -115,6 +115,8 @@ function button(sent) {
  * @param {object} o.bridge reading Home Assistant (bridge.mjs)
  * @param {(hub: { buttons: () => object[], act: Function }) => object} [o.listen] starts listening
  *   to Home Assistant (ha-events.mjs); returns { status(), lastPressed(entity) }
+ * @param {() => string} [o.sensors] how the sensors in Home Assistant are doing (sensors.mjs):
+ *   off, none (no broker), connecting or connected
  * @param {() => number} [o.now]
  * @param {(line: string) => void} [o.log]
  */
@@ -124,6 +126,7 @@ export function createHub({
   version,
   bridge,
   listen = () => ({ status: () => 'off', lastPressed: () => null }),
+  sensors = () => 'off',
   now = Date.now,
   log = (line) => console.log(`${new Date().toISOString()} ${line}`),
 }) {
@@ -222,6 +225,7 @@ export function createHub({
       buttons: settings.buttons.map((b) => ({ ...b, lastPressed: events.lastPressed(b.entity) })),
       available: bridge.available(),
       connection: events.status(),
+      sensors: sensors(),
     });
     if (path === '/api/bridge' && method === 'GET') return json(response, 200, bridgeView());
     if (path === '/api/bridge' && method === 'PUT') {

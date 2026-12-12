@@ -109,6 +109,31 @@ reached from a TV.
 If the add-on's **Log** says Home Assistant refused to tell the hub about `slowfire_show`,
 automations cannot reach the fire, but buttons still can.
 
+## Sensors in Home Assistant (not released)
+
+With the **Mosquitto broker** add-on installed (Settings, Add-ons, Add-on Store; and its MQTT
+integration set up), the hub shows up in Home Assistant as a device, **Slowfire Hub**, and so
+does each paired TV, under its name from the panel. Nothing to set up in the hub: the Supervisor
+tells it where the broker is and gives it its own login. The panel's **Home Assistant** card says
+whether the sensors are connected. Without Mosquitto there are no sensors; everything else works.
+
+| Entity                                 | What                                                        |
+| -------------------------------------- | ----------------------------------------------------------- |
+| `sensor.slowfire_fire`                 | the fire's fuel, 0–100 %                                    |
+| `sensor.slowfire_last_happening`       | `log`, `surprise`, `water` or `show` (`none` before the first); when, from where (`tv`, `button` or `automation`), and a show's name, in its attributes |
+| `sensor.slowfire_tvs_paired`           | how many TVs are paired                                     |
+| `sensor.slowfire_tvs_online`           | how many were seen in the last 90 seconds                   |
+| `binary_sensor.slowfire_<tv>_online`   | each TV: on while its Slowfire app is running               |
+| `sensor.slowfire_<tv>_app_version`     | each TV: its Slowfire version (from 0.44)                   |
+| `sensor.slowfire_<tv>_last_seen`       | each TV: when it last asked, to the minute                  |
+
+`<tv>` is the TV's name when its sensors first appeared, in lower case (`The Frame`: `the_frame`). Renaming a
+TV in the panel renames its device, and its entities keep their ids. Removing a TV removes its
+device and entities. These names stay as they are: build automations on them.
+
+They come back by themselves when Home Assistant or the hub restarts. While the hub is stopped
+they show *unavailable*. No booking, place, address or key is ever in them.
+
 ## Home Assistant weather on the TV
 
 From Slowfire 0.44 each TV has a **Weather** page (Settings, Weather) with two choices:
@@ -218,7 +243,9 @@ All in the add-on's data, and in Home Assistant's backups:
   keys themselves are kept only by the TVs;
 - `bridge.json`, what you picked (entities, buttons) and the hub's name;
 - `fire.json`, the fire;
-- `ground.json`, the ground log kept with Home Assistant weather (snow, frost, ice).
+- `ground.json`, the ground log kept with Home Assistant weather (snow, frost, ice);
+- `sensors.json`, which TVs have sensors in Home Assistant (so a TV removed while the hub was off
+  still loses them).
 
 A hub before 0.9.0 also kept the calendar (`plan.json`, `plan.previous.json`), `tv.json` and the
 preview's app (`app/`, left out of backups). They stay where they are, and the hub no longer reads

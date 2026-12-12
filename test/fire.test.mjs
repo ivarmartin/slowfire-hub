@@ -91,12 +91,15 @@ test('kept in fire.json: a restart carries on, and the time between counts', () 
   const { fire, clock, file } = fireAt(0.5);
   fire.act('log');
   const saved = JSON.parse(readFileSync(file, 'utf8'));
-  assert.deepEqual(Object.keys(saved).sort(), ['at', 'fuel', 'lastLog', 'seq']);
+  assert.deepEqual(Object.keys(saved).sort(), ['at', 'fuel', 'last', 'lastLog', 'seq']);
   assert.equal(saved.seq, 1);
   clock.t = T0 + 540_000; // nine minutes with the hub off
   const again = createFire({ file, now: () => clock.t });
   near(again.view().fuel, 0.67 - 0.1, 'burnt on meanwhile');
   assert.equal(again.view().seq, 1);
+  // The last happening, for Home Assistant's sensor, outlives the restart (the TVs' list does not).
+  assert.deepEqual(again.last(), { kind: 'log', at: T0, from: 'tv', result: 'thrown' });
+  assert.deepEqual(again.view(0).happened, []);
 });
 
 test('a first start is a full fire; a clock set back counts as no time passed', () => {
