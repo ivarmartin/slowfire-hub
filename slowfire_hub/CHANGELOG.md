@@ -1,6 +1,6 @@
 # Changelog
 
-## Next (not released)
+## 0.9.0
 
 - **The calendar left the hub.** From Slowfire 0.44 birthdays, get well and holidays are made in the Slowfire Companion app and kept on each TV. The hub books nothing: the Calendar view and its preview are gone, and the hub no longer fetches anything from builds.slowfire.tv. **Update your TVs to Slowfire 0.44 before this hub:** a TV on 0.43 gets an empty calendar from it.
 - Bookings made in the hub are not moved: make them again in the Companion app. The old calendar stays in the add-on's data, unread.
