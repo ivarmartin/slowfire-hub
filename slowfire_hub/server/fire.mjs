@@ -23,14 +23,47 @@ const KEEP_MS = 600_000;
 const KEEP_COUNT = 20;
 const SAVE_MS = 60_000;
 
-export const KINDS = ['log', 'surprise', 'water', 'show'];
+/** What a TV can do to the fire (POST /fire/<kind>). */
+export const TV_KINDS = ['log', 'surprise', 'water', 'show'];
+/**
+ * Everything that can happen, in /fire's list for every paired TV. The last three come only from
+ * Home Assistant (triggers, step three) and happen now: nothing is booked, no setting changes. A
+ * TV that does not know a kind skips it (0.44 does).
+ */
+export const KINDS = [...TV_KINDS, 'message', 'gift', 'story'];
+/** The most letters of a message: the banner's (Slowfire's BANNER_LETTERS). */
+export const MESSAGE_LETTERS = 40;
+const TRIGGER_MS = 1000; // at most one message, gift or story a second, from all of Home Assistant
+
+/**
+ * A message as the banner takes it: never altered beyond what the banner itself does to spaces
+ * (runs of white space are one space; none at either end), never empty, 40 letters at most, no
+ * control characters. { text } or { problem } (in the banner's own sentences). The TV checks it
+ * again with the banner's full rule when it plays it.
+ */
+export function messageOf(text) {
+  if (typeof text !== 'string' || text.length > 400) return { problem: 'The message is not a text.' };
+  const spaced = text.normalize('NFC').replace(/\s+/g, ' ').trim();
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(spaced)) return { problem: 'The message has signs the banner cannot draw.' };
+  if (!spaced) return { problem: 'The message has no words.' };
+  if (Array.from(spaced).length > MESSAGE_LETTERS) return { problem: `The message is longer than ${MESSAGE_LETTERS} letters.` };
+  return { text: spaced };
+}
 /** A show's name: the first word, a–z, at most 20 letters; null if there is none. */
 export const showName = (name) => /[a-z]+/.exec(String(name ?? '').toLowerCase())?.[0].slice(0, 20) ?? null;
 
 /** The last happening as kept in fire.json (for Home Assistant's sensor), or null. */
 const lastOf = (h) =>
   h && KINDS.includes(h.kind) && Number.isFinite(h.at)
-    ? { kind: h.kind, at: h.at, from: ['tv', 'button', 'automation'].includes(h.from) ? h.from : 'tv', ...(typeof h.result === 'string' ? { result: h.result } : {}), ...(h.kind === 'show' && showName(h.name) ? { name: showName(h.name) } : {}) }
+    ? {
+        kind: h.kind,
+        at: h.at,
+        from: ['tv', 'button', 'automation'].includes(h.from) ? h.from : 'tv',
+        ...(typeof h.result === 'string' ? { result: h.result } : {}),
+        ...(['show', 'gift', 'story'].includes(h.kind) && showName(h.name) ? { name: showName(h.name) } : {}),
+        ...(h.kind === 'story' && showName(h.part) ? { part: showName(h.part) } : {}),
+        // (A message's words are not kept here: only that one came.)
+      }
     : null;
 
 export function createFire({ file, now = Date.now, seed = () => randomInt(0, 2 ** 32) }) {
@@ -56,6 +89,7 @@ export function createFire({ file, now = Date.now, seed = () => randomInt(0, 2 *
     savedAt = now();
   };
   let happened = [];
+  let lastTrigger = null;
 
   /** Bring the fire up to now: it has burnt down. A clock set back counts as no time passed. */
   function advance() {
@@ -75,7 +109,7 @@ export function createFire({ file, now = Date.now, seed = () => randomInt(0, 2 *
      * happening, or null for a show without a name.
      */
     act(kind, { from = 'tv', name, source } = {}) {
-      if (!KINDS.includes(kind)) return null;
+      if (!TV_KINDS.includes(kind)) return null;
       const t = advance();
       const h = { seq: 0, kind, at: t, from, ...(source ? { source: String(source).slice(0, 80) } : {}) };
       if (kind === 'log') {
@@ -99,6 +133,36 @@ export function createFire({ file, now = Date.now, seed = () => randomInt(0, 2 *
       happened = happened.slice(-KEEP_COUNT);
       save();
       return h;
+    },
+
+    /**
+     * A trigger from Home Assistant: a message ({ text }), a gift ({ name }) or a story ({ name,
+     * part? }), now. Returns { happening } or { problem }.
+     */
+    trigger(kind, { from = 'automation', text, name, part, source } = {}) {
+      if (!['message', 'gift', 'story'].includes(kind)) return { problem: `There is no "${String(kind).slice(0, 20)}".` };
+      const t = advance();
+      const h = { seq: 0, kind, at: t, from, ...(source ? { source: String(source).slice(0, 80) } : {}) };
+      if (kind === 'message') {
+        const m = messageOf(text);
+        if (m.problem) return m;
+        h.text = m.text;
+      } else {
+        h.name = showName(name);
+        if (!h.name) return { problem: `A ${kind} needs a name (a word, a to z).` };
+        if (kind === 'story' && part !== undefined && part !== null && part !== '') {
+          h.part = showName(part);
+          if (!h.part) return { problem: 'A story part is a word, a to z.' };
+        }
+      }
+      if (lastTrigger !== null && t - lastTrigger < TRIGGER_MS && t >= lastTrigger) return { problem: 'One at a time: wait a second.' };
+      lastTrigger = t;
+      h.seq = ++fire.seq;
+      fire.last = lastOf(h);
+      happened.push(h);
+      happened = happened.slice(-KEEP_COUNT);
+      save();
+      return { happening: h };
     },
 
     /** The last thing that happened to the fire (kept across restarts), or null. */

@@ -366,7 +366,15 @@ $('add-button').addEventListener('click', async () => {
 });
 
 // ---- The fire ----
-const KIND = { log: 'a log', surprise: 'a surprise', water: 'water', show: 'a show' };
+const KIND = { log: 'a log', surprise: 'a surprise', water: 'water', show: 'a show', message: 'a message' };
+/** A happening in words, for the panel (a message's own words are shown: the panel is the admin's). */
+function told(h) {
+  if (h.kind === 'show') return `the show “${h.name}”`;
+  if (h.kind === 'message') return `the message “${h.text}”`;
+  if (h.kind === 'gift') return `the gift “${h.name}”`;
+  if (h.kind === 'story') return `the story “${h.name}”${h.part ? ` (${h.part})` : ''}`;
+  return KIND[h.kind] ?? h.kind;
+}
 async function loadFire() {
   const fire = await call('api/fire');
   const percent = Math.round(fire.fuel * 100);
@@ -378,7 +386,7 @@ async function loadFire() {
       last
         .map((h) => {
           const who = h.from === 'button' ? `the ${nameOfEntity(h.source ?? '')}` : h.from === 'tv' ? (h.source ?? 'a TV') : 'an automation';
-          return `${h.kind === 'show' ? `the show “${h.name}”` : KIND[h.kind]} from ${who}${h.result ? ` (${h.result})` : ''} ${ago(new Date(h.at).toISOString())}`;
+          return `${told(h)} from ${who}${h.result ? ` (${h.result})` : ''} ${ago(new Date(h.at).toISOString())}`;
         })
         .join(' · ')
     : 'Nothing has happened at the fire in the last ten minutes.';

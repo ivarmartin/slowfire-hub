@@ -47,7 +47,11 @@ test('the hub as started: its device and sensors reach the broker, and the panel
     assert.match(config.device.sw_version, /^\d+\.\d+\.\d+$/);
     assert.equal(broker.seen.retained.get('slowfire/hub/fire/state'), '100', 'a first start: a full fire');
     assert.equal(broker.seen.retained.get('slowfire/hub/tvs_paired/state'), '0');
-    assert.deepEqual(broker.seen.subscribed, ['homeassistant/status']);
+    assert.deepEqual(broker.seen.subscribed, ['homeassistant/status', 'slowfire/hub/+/command']);
+    // A press of the hub's own button in Home Assistant reaches the fire.
+    broker.send('slowfire/hub/log/command', 'PRESS');
+    await until(async () => (await (await fetch(`http://127.0.0.1:${panel}/api/fire?since=0`)).json()).happened.some((h) => h.kind === 'log' && h.from === 'button'));
+    await until(() => broker.seen.published.some((m) => m.topic === 'slowfire/hub/moment/event' && JSON.parse(m.payload).event_type === 'log'));
 
     await until(async () => {
       const r = await fetch(`http://127.0.0.1:${panel}/api/bridge`).catch(() => null);

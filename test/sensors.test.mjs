@@ -51,7 +51,7 @@ test('the hub and each TV: their entities, devices and states', () => {
   });
   const by = Object.fromEntries(list.map((e) => [e.key, e]));
   assert.deepEqual(Object.keys(by), [
-    'hub/fire', 'hub/last_happening', 'hub/tvs_paired', 'hub/moment', 'hub/tvs_online',
+    'hub/fire', 'hub/last_happening', 'hub/tvs_paired', 'hub/moment', 'hub/log', 'hub/surprise', 'hub/water', 'hub/message', 'hub/tvs_online',
     'tv_AbC-1_x/online', 'tv_AbC-1_x/app_version', 'tv_AbC-1_x/glow', 'tv_AbC-1_x/scene', 'tv_AbC-1_x/last_seen',
     'tv_zz/online', 'tv_zz/app_version', 'tv_zz/glow', 'tv_zz/scene', 'tv_zz/last_seen',
   ]);
@@ -59,7 +59,7 @@ test('the hub and each TV: their entities, devices and states', () => {
   assert.equal(by['hub/moment'].component, 'event');
   assert.equal(by['hub/moment'].state, undefined);
   assert.equal(by['hub/moment'].config.state_topic, 'slowfire/hub/moment/event');
-  assert.deepEqual(by['hub/moment'].config.event_types, ['log', 'surprise', 'water', 'show']);
+  assert.deepEqual(by['hub/moment'].config.event_types, ['log', 'surprise', 'water', 'show', 'message', 'gift', 'story']);
   assert.equal(by['tv_zz/glow'].state, '0');
   assert.equal(by['tv_zz/scene'].state, 'none');
   assert.equal(by['tv_zz/glow'].config.state_class, undefined, 'no long-term statistics of the glow');
@@ -108,7 +108,7 @@ test('on connect: availability, every config and state, retained; then only what
   assert.ok(mqtt.retained.has('homeassistant/binary_sensor/slowfire_tv_a1/online/config'));
   assert.equal(mqtt.retained.get('slowfire/hub/fire/state'), '50');
   assert.equal(mqtt.retained.get('slowfire/tv_a1/online/state'), 'on');
-  assert.deepEqual(mqtt.subscribed, ['homeassistant/status']);
+  assert.deepEqual(mqtt.subscribed, ['homeassistant/status', 'slowfire/hub/+/command']);
 
   mqtt.sent = [];
   sensors.sync();
@@ -197,4 +197,39 @@ test('a moment: an event, not kept; only for what the fire knows, and only when 
   mqtt.up = false;
   sensors.moment({ kind: 'water', from: 'tv' });
   assert.equal(mqtt.sent.length, 2);
+});
+
+test('triggers: the fire\u2019s buttons and a message, as Home Assistant sends them; commands only, no state', () => {
+  const done = [];
+  const mqtt = fakeMqtt();
+  const sensors = createSensors({ mqtt, file: join(temp(), 'sensors.json'), snapshot: () => ({ version: '1', tvs: [], fire: { fuel: 1 }, last: null, now: T0 }), command: (...a) => done.push(a) });
+  sensors.connected();
+  const log = JSON.parse(mqtt.retained.get('homeassistant/button/slowfire_hub/log/config'));
+  assert.equal(log.command_topic, 'slowfire/hub/log/command');
+  assert.equal(log.state_topic, undefined, 'a button has no state');
+  assert.equal(log.default_entity_id, 'button.slowfire_log');
+  const note = JSON.parse(mqtt.retained.get('homeassistant/notify/slowfire_hub/message/config'));
+  assert.equal(note.command_topic, 'slowfire/hub/message/command');
+  assert.equal(note.default_entity_id, 'notify.slowfire_message');
+
+  sensors.message('slowfire/hub/water/command', 'PRESS');
+  sensors.message('slowfire/hub/message/command', 'Dinner is ready');
+  sensors.message('slowfire/hub/log/command', 'PRESS', true); // retained: an old command, not now
+  sensors.message('slowfire/hub/fire/command', 'PRESS'); // not a button
+  assert.deepEqual(done, [
+    ['water', 'button', { entity: 'button.slowfire_water' }],
+    ['message', 'automation', { entity: 'notify.slowfire_message', text: 'Dinner is ready' }],
+  ]);
+});
+
+test('the last happening and the moment name a gift or a story, never a message\u2019s words', () => {
+  const by = (last) => Object.fromEntries(entitiesOf({ version: '1', tvs: [], fire: { fuel: 1 }, last, now: T0 }).map((e) => [e.key, e]));
+  assert.deepEqual(by({ kind: 'story', at: T0, from: 'automation', name: 'birthday', part: 'cake' })['hub/last_happening'].attributes, { at: new Date(T0).toISOString(), from: 'automation', story: 'birthday', part: 'cake' });
+  assert.deepEqual(by({ kind: 'message', at: T0, from: 'automation' })['hub/last_happening'].attributes, { at: new Date(T0).toISOString(), from: 'automation' });
+  const { mqtt, sensors } = setup({ version: '1', tvs: [], fire: { fuel: 1 }, last: null });
+  sensors.connected();
+  mqtt.sent = [];
+  sensors.moment({ kind: 'message', from: 'automation', text: 'secret words' });
+  sensors.moment({ kind: 'gift', from: 'automation', name: 'party' });
+  assert.deepEqual(mqtt.sent.map(([, p]) => JSON.parse(p)), [{ event_type: 'message', from: 'automation' }, { event_type: 'gift', from: 'automation', gift: 'party' }]);
 });

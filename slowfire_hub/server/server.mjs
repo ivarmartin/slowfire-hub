@@ -63,7 +63,7 @@ const mqtt = createMqtt({
   clientId: 'slowfire_hub',
   will: { topic: 'slowfire/hub/status', payload: 'offline', retain: true },
   onConnect: () => sensors?.connected(),
-  onMessage: (topic, payload) => sensors?.message(topic, payload),
+  onMessage: (topic, payload, retained) => sensors?.message(topic, payload, retained),
   log,
 });
 
@@ -84,6 +84,7 @@ const hub = createHub({
 sensors = createSensors({
   mqtt,
   file: `${DATA}/sensors.json`,
+  command: (kind, from, detail) => hub.happen(kind, from, detail),
   snapshot: () => ({ version, tvs: hub.pairing.devices().map((tv) => ({ ...tv, glow: hub.glow.of(tv.id) })), fire: hub.fire.view(), last: hub.fire.last(), now: Date.now() }),
   log,
 });

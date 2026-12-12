@@ -4,6 +4,7 @@
 
 - **Sensors in Home Assistant.** With the Mosquitto broker add-on, the hub and each paired TV show up as devices: the fire's fuel, the last thing that happened to it, how many TVs are paired and online, and for each TV whether it is on, its Slowfire version and when it was last seen. They come back by themselves after a restart. The add-on now asks for Home Assistant's MQTT service.
 - **Lights, through blueprints.** Each TV's glow and scene (once its Slowfire sends them) and the fire's moments as an event; three new blueprints: a light that glows with the fire, the room following the scene, and anything you like when something happens to the fire. The hub itself changes no light.
+- **Triggers.** New events for automations, which happen now on every TV and book nothing: `slowfire_message` (a message on the banner, 40 letters at most, never empty), `slowfire_gift` and `slowfire_story`. With Mosquitto, the hub also has buttons for the fire (log, surprise, water) and `notify.slowfire_message`. The event names are a promise: they will not change.
 
 ## 0.9.0
 

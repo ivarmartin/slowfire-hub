@@ -171,6 +171,23 @@ between polls; a TV not heard for 20 s fades to 0 and loses its scene. It is kep
 and goes to Home Assistant as `sensor.slowfire_<tv>_glow` and `_scene` (2 % steps, at most once a
 second). No booking text, ever: that would reopen the question of encrypting the TV–phone link.
 
+### Triggers: what a TV gets (proposed, for Engine)
+
+Home Assistant makes something happen **now** (events `slowfire_message { text }`,
+`slowfire_gift { name }`, `slowfire_story { name, part? }`, and the MQTT entities
+`notify.slowfire_message` and `button.slowfire_log` / `_surprise` / `_water`). The hub puts it
+in `/fire`'s `happened` list for every paired TV, as it does a log or a show; a TV cannot post
+these kinds itself (`POST /fire/message` is 404).
+
+| `kind` | Also | The TV |
+| --- | --- | --- |
+| `message` | `text`: 1 to 40 letters, spaces as the banner has them, no control characters | puts it on the banner now, as the Companion's banner does, with the banner's own rule (`cleanText`, `textProblems`); one it cannot draw is not shown |
+| `gift` | `name`: a–z, 1 to 20 | plays that gift or party now, as the Companion's trigger does; an unknown name, nothing |
+| `story` | `name`, and `part` if one: a–z, 1 to 20 | plays that story, or that part of it, now; unknown, nothing |
+
+Nothing is booked and no setting changes. A TV from before skips kinds it does not know (0.44
+does: `src/device/hub-fire.ts`). At most one of these a second from all of Home Assistant.
+
 ### Sensors, through MQTT (not released)
 
 `services: [mqtt:want]` in `config.yaml`. Home Assistant makes devices only for an integration or
@@ -183,6 +200,9 @@ one MQTT 3.1.1 connection (`mqtt.mjs`, no packages; the password is never logged
   is `via_device` the hub's;
 - **states**, retained: `slowfire/<node>/<object>/state` (and `/attributes`), sent when they
   change, checked every second (only the glow moves that often);
+- **the hub's buttons and message**: `button` and `notify` entities with command topics
+  `slowfire/hub/<log|surprise|water|message>/command` (subscribed as `slowfire/hub/+/command`; a
+  retained command is ignored: a command is for now);
 - **the moment**: an `event` entity; `slowfire/hub/moment/event` gets `{ "event_type", "from",
   "result"?, "show"? }` for each happening (not retained: an event);
 - **availability**: `slowfire/hub/status`, `online`, with a last will `offline` (and `offline`

@@ -128,7 +128,7 @@ whether the sensors are connected. Without Mosquitto there are no sensors; every
 | `sensor.slowfire_<tv>_last_seen`       | each TV: when it last asked, to the minute                  |
 | `sensor.slowfire_<tv>_glow`            | each TV: how brightly its fire glows, 0–100 % in steps of 2, smoothed; its light's colour in `rgb` |
 | `sensor.slowfire_<tv>_scene`           | each TV: the scene it shows (`dusk`, `night`, `aurora`…; `none`), with its colour in `rgb` |
-| `event.slowfire_moment`                | fires for each log, surprise, water and show, from a TV, a button or an automation (`event_type`; `from`; `result`; `show`) |
+| `event.slowfire_moment`                | fires for each log, surprise, water, show, message, gift and story, from a TV, a button or an automation (`event_type`; `from`; `result`; `show`, `gift`, `story`, `part`; never a message's words) |
 
 `<tv>` is the TV's name when its sensors first appeared, in lower case (`The Frame`: `the_frame`). Renaming a
 TV in the panel renames its device, and its entities keep their ids. Removing a TV removes its
@@ -153,6 +153,38 @@ recorder:
 
 They come back by themselves when Home Assistant or the hub restarts. While the hub is stopped
 they show *unavailable*. No booking, place, address or key is ever in them.
+
+## Triggers: make something happen now (not released)
+
+Home Assistant reads the hub and makes things happen; it is not the calendar and never changes a
+TV's settings. Each trigger happens **now**, on every paired TV, and books nothing. Fire these
+events from an automation or a script (**Developer tools → Events** to try one):
+
+| Event | Data | What happens |
+| --- | --- | --- |
+| `slowfire_show` | `name`: `log`, `surprise`, `water` or a show's name | the fire (as before) |
+| `slowfire_message` | `text`: the words | a message on the banner, exactly as you typed it |
+| `slowfire_gift` | `name`: a gift or party, by its name | that gift, now |
+| `slowfire_story` | `name`, and `part` if you want one part | that story, or one part of it, now |
+
+**These event names and their data are a promise: they will not change.**
+
+A message follows the banner's rule: **never empty, at most 40 letters**, and it is never cut or
+changed (runs of spaces become one, as on the banner). A message that breaks the rule is not sent,
+and the add-on's **Log** says why. The TV checks it again when it plays it, and a sign the banner
+cannot draw stops it there. A gift, story or part is a word, a to z; a TV that does not know the
+name plays nothing. At most one message, gift or story a second.
+
+With the Mosquitto broker (see **Sensors in Home Assistant**) the hub also has, on its device:
+
+- `button.slowfire_log`, `button.slowfire_surprise` and `button.slowfire_water`: press one on a
+  dashboard and the fire answers;
+- `notify.slowfire_message`: send a message with the action **notify.send_message** (entity
+  `notify.slowfire_message`, `message: Dinner is ready`).
+
+Messages, gifts and stories need a Slowfire on the TV that plays them (not yet). A message's
+words go from the hub to the TVs over your home network unencrypted, as the fire does. They are
+never kept in Home Assistant: the moment event says only that a message came.
 
 ## Home Assistant weather on the TV
 

@@ -15,6 +15,16 @@
 // no services: it only listens.
 
 export const ACTIONS = ['log', 'surprise', 'water'];
+/**
+ * What the hub listens to on Home Assistant's websocket: state changes (the buttons), and the
+ * events automations fire. These event names are a promise: they never change once shipped.
+ * - slowfire_show { name }: log, surprise, water, or a show by its name;
+ * - slowfire_message { text }: a message on the banner, now (40 letters at most, never empty);
+ * - slowfire_gift { name }: a gift or a party by its name, now;
+ * - slowfire_story { name, part? }: a story, or one part of it, now.
+ * Each happens now: nothing is booked, and no setting on a TV changes.
+ */
+export const SUBSCRIBED = ['state_changed', 'slowfire_show', 'slowfire_message', 'slowfire_gift', 'slowfire_story'];
 /** The kinds of entity a button can be. */
 export const BUTTON_DOMAINS = ['input_button', 'button', 'event', 'binary_sensor'];
 const QUIET = ['unavailable', 'unknown'];
@@ -54,7 +64,7 @@ export function createHaEvents({ url, token, buttons, act, log = () => {}, Socke
   let warned = false;
   const pressed = new Map(); // entity -> when it was last pressed (for the planner)
   const refused = new Set(); // subscriptions Home Assistant refused (said once in the log)
-  let nextId = 3; // (1 and 2 are the subscriptions)
+  let nextId = 1 + SUBSCRIBED.length; // (the first ids are the subscriptions)
   let pingTimer = null;
   let answerTimer = null; // waiting for auth_ok or a pong
   const quiet = () => {
@@ -99,8 +109,7 @@ export function createHaEvents({ url, token, buttons, act, log = () => {}, Socke
       state = 'connected';
       warned = false;
       log('connected to Home Assistant');
-      send({ id: 1, type: 'subscribe_events', event_type: 'state_changed' });
-      send({ id: 2, type: 'subscribe_events', event_type: 'slowfire_show' });
+      SUBSCRIBED.forEach((type, i) => send({ id: i + 1, type: 'subscribe_events', event_type: type }));
       return;
     }
     if (message?.type === 'result' && message.success === false) {
@@ -109,7 +118,7 @@ export function createHaEvents({ url, token, buttons, act, log = () => {}, Socke
       if (refused.has(message.id)) return;
       refused.add(message.id);
       return log(
-        `Home Assistant refused to tell the hub about ${message.id === 2 ? 'the slowfire_show event (automations cannot reach the fire; buttons still can)' : 'button presses'} (${message.error?.code ?? 'no reason given'})`,
+        `Home Assistant refused to tell the hub about ${message.id === 1 ? 'button presses' : `the ${SUBSCRIBED[message.id - 1] ?? 'an'} event (automations cannot use it; buttons still work)`} (${message.error?.code ?? 'no reason given'})`,
       );
     }
     if (message?.type !== 'event') return;
@@ -126,6 +135,12 @@ export function createHaEvents({ url, token, buttons, act, log = () => {}, Socke
       const name = String(event.data?.name ?? '').trim().toLowerCase();
       if (ACTIONS.includes(name)) act(name, 'automation', {});
       else act('show', 'automation', { name });
+    } else if (event?.event_type === 'slowfire_message') {
+      act('message', 'automation', { text: event.data?.text });
+    } else if (event?.event_type === 'slowfire_gift') {
+      act('gift', 'automation', { name: event.data?.name });
+    } else if (event?.event_type === 'slowfire_story') {
+      act('story', 'automation', { name: event.data?.name, part: event.data?.part });
     }
   }
   const send = (value) => {

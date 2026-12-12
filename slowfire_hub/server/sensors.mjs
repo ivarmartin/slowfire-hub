@@ -43,7 +43,13 @@ export const slug = (text) =>
     .slice(0, 40);
 
 /** The kinds of moment the event entity knows (the fire's happenings, for now). */
-export const MOMENTS = ['log', 'surprise', 'water', 'show'];
+export const MOMENTS = ['log', 'surprise', 'water', 'show', 'message', 'gift', 'story'];
+/** A happening's names for Home Assistant: { show }, { gift } or { story, part? } (never a message's words). */
+const namesOf = (h) => ({ ...(h.name ? { [h.kind]: h.name } : {}), ...(h.part ? { part: h.part } : {}) });
+/** The hub's MQTT entities that do something (they have a command topic, no state). */
+const COMMANDS = ['button', 'notify'];
+/** What the hub's buttons do. */
+export const PRESSES = ['log', 'surprise', 'water'];
 /** "ff8800" as [255, 136, 0], the shape light.turn_on takes for rgb_color. */
 const rgbOf = (hex) => [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
@@ -69,7 +75,7 @@ export function entitiesOf({ version, tvs, fire, last, now }) {
       config: {
         ...config,
         unique_id: `slowfire_${nodeId}_${object}`,
-        state_topic: `${BASE}/${key}/${component === 'event' ? 'event' : 'state'}`,
+        ...(COMMANDS.includes(component) ? { command_topic: `${BASE}/${key}/command` } : { state_topic: `${BASE}/${key}/${component === 'event' ? 'event' : 'state'}` }),
         ...(attributes !== undefined ? { json_attributes_topic: `${BASE}/${key}/attributes` } : {}),
         availability_topic: AVAILABILITY,
         device,
@@ -83,12 +89,17 @@ export function entitiesOf({ version, tvs, fire, last, now }) {
     'last_happening',
     'sensor',
     hubDevice,
-    { name: 'Last happening', default_entity_id: 'sensor.slowfire_last_happening', device_class: 'enum', options: ['none', 'log', 'surprise', 'water', 'show'], icon: 'mdi:fire-alert' },
+    { name: 'Last happening', default_entity_id: 'sensor.slowfire_last_happening', device_class: 'enum', options: ['none', ...MOMENTS], icon: 'mdi:fire-alert' },
     last?.kind ?? 'none',
-    last ? { at: new Date(last.at).toISOString(), from: last.from, ...(last.result ? { result: last.result } : {}), ...(last.name ? { show: last.name } : {}) } : {},
+    last ? { at: new Date(last.at).toISOString(), from: last.from, ...(last.result ? { result: last.result } : {}), ...namesOf(last) } : {},
   );
   add(HUB, 'tvs_paired', 'sensor', hubDevice, { name: 'Paired TVs', default_entity_id: 'sensor.slowfire_tvs_paired', state_class: 'measurement', icon: 'mdi:television' }, String(tvs.length));
   add(HUB, 'moment', 'event', hubDevice, { name: 'Moment', default_entity_id: 'event.slowfire_moment', event_types: [...MOMENTS], icon: 'mdi:fire' }, undefined);
+  // Triggers (step three): the fire's three buttons, and a message through notify.send_message.
+  const ICONS = { log: 'mdi:pine-tree-fire', surprise: 'mdi:star-shooting', water: 'mdi:water' };
+  const NAMES = { log: 'Log on the fire', surprise: 'Surprise', water: 'Water on the fire' };
+  for (const kind of PRESSES) add(HUB, kind, 'button', hubDevice, { name: NAMES[kind], default_entity_id: `button.slowfire_${kind}`, icon: ICONS[kind] }, undefined);
+  add(HUB, 'message', 'notify', hubDevice, { name: 'Message', default_entity_id: 'notify.slowfire_message', icon: 'mdi:message-text' }, undefined);
   add(HUB, 'tvs_online', 'sensor', hubDevice, { name: 'TVs online', default_entity_id: 'sensor.slowfire_tvs_online', state_class: 'measurement', icon: 'mdi:television-play' }, String(tvs.filter(online).length));
 
   for (const tv of tvs) {
@@ -124,7 +135,7 @@ export const configTopic = (e) => `${PREFIX}/${e.component}/slowfire_${e.key}/co
  * @param {() => Parameters<typeof entitiesOf>[0]} o.snapshot what the hub knows now
  * @param {string} o.file sensors.json
  */
-export function createSensors({ mqtt, snapshot, file, log = () => {} }) {
+export function createSensors({ mqtt, snapshot, file, command = () => ({}), log = () => {} }) {
   let published = new Map(); // config topic -> config JSON, as sent since the last connect
   let states = new Map(); // state topic -> payload, as sent since the last connect
   let known = { tvs: [] }; // TV ids whose entities may be in Home Assistant
@@ -194,6 +205,7 @@ export function createSensors({ mqtt, snapshot, file, log = () => {} }) {
   return {
     start() {
       mqtt.subscribe(`${PREFIX}/status`); // (kept by the client, and made again on every connect)
+      mqtt.subscribe(`${BASE}/${HUB}/+/command`);
       mqtt.start();
       clearInterval(timer);
       timer = setInterval(sync, TICK_MS);
@@ -207,14 +219,22 @@ export function createSensors({ mqtt, snapshot, file, log = () => {} }) {
     },
     // For createMqtt's onConnect and onMessage.
     connected: () => fresh(),
-    message(topic, payload) {
+    message(topic, payload, retained = false) {
+      // The hub's buttons and its message (never a retained one: a command is for now only).
+      const commanded = new RegExp(`^${BASE}/${HUB}/([a-z]+)/command$`).exec(topic);
+      if (commanded && !retained) {
+        const what = commanded[1];
+        if (PRESSES.includes(what)) command(what, 'button', { entity: `button.slowfire_${what}` });
+        else if (what === 'message') command('message', 'automation', { entity: 'notify.slowfire_message', text: payload });
+        return;
+      }
       if (topic === `${PREFIX}/status` && payload === 'online') fresh();
     },
     sync,
     /** Something happened to the fire: Home Assistant's Moment fires (not kept: an event). */
     moment(h) {
       if (!h || !MOMENTS.includes(h.kind) || !mqtt.connected()) return;
-      const payload = { event_type: h.kind, from: h.from, ...(h.result ? { result: h.result } : {}), ...(h.name ? { show: h.name } : {}) };
+      const payload = { event_type: h.kind, from: h.from, ...(h.result ? { result: h.result } : {}), ...namesOf(h) };
       mqtt.publish(`${BASE}/${HUB}/moment/event`, JSON.stringify(payload));
     },
   };

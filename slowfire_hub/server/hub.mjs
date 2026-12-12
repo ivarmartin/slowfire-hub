@@ -19,7 +19,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
 import { ROLES, Unreachable, fits, isEntity } from './bridge.mjs';
-import { KINDS, createFire } from './fire.mjs';
+import { TV_KINDS, createFire } from './fire.mjs';
 import { createGlow, glowOf } from './glow.mjs';
 import { ACTIONS, BUTTON_DOMAINS } from './ha-events.mjs';
 import { createPairing } from './pairing.mjs';
@@ -158,15 +158,32 @@ export function createHub({
     renameSync(SETTINGS + '.new', SETTINGS);
   };
 
-  // Home Assistant's buttons and automations act on the fire.
-  const events = listen({
-    buttons: () => settings.buttons,
-    act: (kind, from, { entity, name } = {}) => {
-      const h = fire.act(kind, { from, name, source: entity });
-      if (h) moment(h);
-      if (h) log(`the fire: ${kind}${h.result ? ` (${h.result})` : ''}${h.name ? ` "${h.name}"` : ''}, from ${entity ?? from}`);
-    },
-  });
+  /**
+   * Home Assistant makes something happen (a button, an automation's event, or one of the hub's
+   * own MQTT entities): the fire's log, surprise, water and shows, and the triggers (a message, a
+   * gift, a story). Returns { happening } or { problem } (said in the log).
+   */
+  function happen(kind, from, { entity, name, text, part } = {}) {
+    let h = null;
+    let problem = null;
+    if (TV_KINDS.includes(kind)) {
+      h = fire.act(kind, { from, name, source: entity });
+      if (!h) problem = 'A show needs a name (a word, a to z).';
+    } else {
+      const done = fire.trigger(kind, { from, name, text, part, source: entity });
+      h = done.happening ?? null;
+      problem = done.problem ?? null;
+    }
+    if (problem) {
+      log(`not done: ${kind}, from ${entity ?? from}: ${problem}`);
+      return { problem };
+    }
+    moment(h);
+    // (A message's words are not logged: only that one came.)
+    log(`the fire: ${kind}${h.result ? ` (${h.result})` : ''}${h.name ? ` "${h.name}"` : ''}${h.part ? ` (${h.part})` : ''}, from ${entity ?? from}`);
+    return { happening: h };
+  }
+  const events = listen({ buttons: () => settings.buttons, act: happen });
 
   /** A file under web/ (or another folder), never outside it. */
   function file(response, path, root = web) {
@@ -368,7 +385,7 @@ export function createHub({
       if (method !== 'POST') return send(response, 405, 'Not allowed.', undefined, OPEN);
       if (!device) return json(response, 401, { problem: 'Pair this TV first.' }, NO_KEY);
       const kind = toFire[1];
-      if (!KINDS.includes(kind)) return json(response, 404, { problem: `The fire knows no "${kind}".` }, OPEN);
+      if (!TV_KINDS.includes(kind)) return json(response, 404, { problem: `The fire knows no "${kind}".` }, OPEN);
       if (!postAllowed(device.id)) return json(response, 429, { problem: 'Too many at once.' }, OPEN);
       const sent = kind === 'show' ? await body(request, 1000) : undefined;
       const h = fire.act(kind, { from: 'tv', name: sent?.name, source: device.name });
@@ -412,5 +429,5 @@ export function createHub({
       else response.end();
     });
 
-  return { planner: guard(planner), feed: guard(feed), pairing, fire, glow, weather, settings: () => settings };
+  return { planner: guard(planner), feed: guard(feed), pairing, fire, glow, weather, happen, settings: () => settings };
 }

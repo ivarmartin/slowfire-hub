@@ -315,7 +315,7 @@ test('the websocket: signs in with the token, listens to the two events, and com
   assert.deepEqual(s.sent[0], { type: 'auth', access_token: 'secret-token' });
   s.say({ type: 'auth_ok' });
   assert.equal(e.status(), 'connected');
-  assert.deepEqual(s.sent.slice(1).map((m) => m.event_type), ['state_changed', 'slowfire_show']);
+  assert.deepEqual(s.sent.slice(1).map((m) => m.event_type), ['state_changed', 'slowfire_show', 'slowfire_message', 'slowfire_gift', 'slowfire_story']);
   s.say({ id: 2, type: 'result', success: false, error: { code: 'unauthorized' } });
   s.say({ id: 2, type: 'result', success: false, error: { code: 'unauthorized' } });
   assert.equal(lines.filter((l) => l.includes('slowfire_show')).length, 1, 'a refusal is said once');

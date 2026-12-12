@@ -119,7 +119,7 @@ export function readPublish({ flags, body }) {
  * @param {string} o.clientId
  * @param {{ topic: string, payload: string, retain?: boolean }} [o.will]
  * @param {() => void} [o.onConnect] after each connect (subscriptions are made again by the client)
- * @param {(topic: string, payload: string) => void} [o.onMessage]
+ * @param {(topic: string, payload: string, retained: boolean) => void} [o.onMessage]
  */
 export function createMqtt({ broker, clientId, will, onConnect = () => {}, onMessage = () => {}, log = () => {}, random = Math.random, open = null }) {
   let socket = null;
@@ -234,7 +234,7 @@ export function createMqtt({ broker, clientId, will, onConnect = () => {}, onMes
       answer = null;
     } else if (p.type === PUBLISH) {
       const m = readPublish(p);
-      onMessage(m.topic, m.payload);
+      onMessage(m.topic, m.payload, m.retain);
     } else if (p.type === SUBACK) {
       // (QoS 0 asked; nothing to keep.)
     }
