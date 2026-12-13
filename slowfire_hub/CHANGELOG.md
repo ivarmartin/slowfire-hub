@@ -2,7 +2,7 @@
 
 ## Next (not released)
 
-- Docs: the TV's answers for lights and triggers. The scene is one of `night`, `dawn`, `day`, `dusk` or `aurora`, and those names won't change. Glow is the fire as drawn: dimmer by day. The fire's colour is one colour for now. A message is dropped if a banner already stands, and one older than 30 seconds isn't shown. Gifts and stories wait for a rule on what "now" means, and a TV takes no notice of them until then.
+- Docs: the TV's answers for lights and triggers. The scene is one of `night`, `dawn`, `day`, `dusk` or `aurora`, and those names won't change. Glow follows the fire's fuel, the same by day and by night. The fire's colour is one colour for now. A message is dropped if a banner already stands, and one older than 30 seconds isn't shown. Gifts and stories wait for a rule on what "now" means, and a TV takes no notice of them until then.
 
 ## 0.10.0
 

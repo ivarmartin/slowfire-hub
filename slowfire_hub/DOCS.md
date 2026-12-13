@@ -126,7 +126,7 @@ whether the sensors are connected. Without Mosquitto there are no sensors; every
 | `binary_sensor.slowfire_<tv>_online`   | each TV: on while its Slowfire app is running               |
 | `sensor.slowfire_<tv>_app_version`     | each TV: its Slowfire version (from 0.44)                   |
 | `sensor.slowfire_<tv>_last_seen`       | each TV: when it last asked, to the minute                  |
-| `sensor.slowfire_<tv>_glow`            | each TV: how brightly its fire glows as drawn, 0–100 % in steps of 2, smoothed (100 a full fire at night, about 55 by day, a few % at embers); its light's colour in `rgb` |
+| `sensor.slowfire_<tv>_glow`            | each TV: how brightly its fire burns, 0–100 % in steps of 2, smoothed (100 a full fire, by day and by night; a few % at embers); its light's colour in `rgb` |
 | `sensor.slowfire_<tv>_scene`           | each TV: the sky it shows: `night`, `dawn`, `day`, `dusk` or `aurora` (`none` while it sends none), with the fire's colour in `rgb` |
 | `event.slowfire_moment`                | fires for each log, surprise, water, show, message, gift and story, from a TV, a button or an automation (`event_type`; `from`; `result`; `show`, `gift`, `story`, `part`; never a message's words) |
 

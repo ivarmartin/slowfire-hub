@@ -162,7 +162,7 @@ and a value not in this shape is ignored.
 
 | Parameter | Shape | What |
 | --- | --- | --- |
-| `glow` | `0` to `1`, at most 4 decimals | the fire's steady strength as drawn, without its flicker: blaze × size^1.25. 1 is a full fire at night; about 0.55 full by day (the drawn fire is dimmer); about 0.07 at embers. HA can scale it; a lamp that wants a flicker makes its own |
+| `glow` | `0` to `1`, at most 4 decimals | the fire's steady strength from its fuel, without its flicker and without the picture's dimming by day (Martin, 13 Dec 2026: "Stay at night strength"). 1 is a full fire, by day and by night; about 0.07 at embers. A lamp that wants a flicker makes its own |
 | `scene` | one of `night`, `dawn`, `day`, `dusk`, `aurora` | the sky's phase by the sun's height (below −6° night, above +6° day, between dawn rising and dusk setting); `aurora` instead of `night` while the aurora is out. Never a story or booking. These five never change; more may come |
 | `rgb` | 6 hex digits | the colour of the fire's light. Today always `ff8a3c` (the picture's light is one colour): don't expect it to move |
 
