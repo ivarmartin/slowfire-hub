@@ -188,9 +188,9 @@ const CONNECTION = {
   off: ['no access (see the add-on\'s log)', 'bad'],
 };
 const SENSORS = {
-  connected: ['✓ the hub and each TV are devices (MQTT)', 'ok'],
+  connected: ['✓ the hub and each TV are devices (none showing? add MQTT under Settings → Devices & services)', 'ok'],
   connecting: ['connecting to the MQTT broker…', ''],
-  none: ['none: install the Mosquitto broker add-on for them', ''],
+  none: ['none yet: to get them, install and start the Mosquitto broker add-on from the add-on store', ''],
   off: ['off', ''],
 };
 function drawBridge() {
