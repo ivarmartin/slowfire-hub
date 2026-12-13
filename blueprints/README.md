@@ -18,7 +18,7 @@ the add-on's docs, **Sensors in Home Assistant**). The hub changes no light itse
 | Blueprint | What it does |
 | --- | --- |
 | [glow_on_a_light.yaml](automation/slowfire_hub/glow_on_a_light.yaml) | A light glows with a TV's fire, in its colour or warm white, and goes out with it. |
-| [room_follows_the_scene.yaml](automation/slowfire_hub/room_follows_the_scene.yaml) | When a TV's scene changes, the room's lights slowly take its colour. |
+| [room_follows_the_scene.yaml](automation/slowfire_hub/room_follows_the_scene.yaml) | When a TV's sky changes (night, dawn, day, dusk, aurora), the room's lights slowly take the colour you pick for it. |
 | [when_a_moment_happens.yaml](automation/slowfire_hub/when_a_moment_happens.yaml) | A log, a surprise, water or a show: do whatever you choose. |
 
 To import one: **Settings → Automations & scenes → Blueprints → Import

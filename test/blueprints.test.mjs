@@ -33,6 +33,16 @@ test('there are blueprints, each an automation from its own address; shows send 
   }
 });
 
+test('the room follows the scene: a colour of your own for each of the five scenes, not the fire’s', () => {
+  const text = readFileSync(new URL('room_follows_the_scene.yaml', DIR), 'utf8');
+  for (const scene of ['night', 'dawn', 'day', 'dusk', 'aurora']) {
+    const input = String.raw`^    ${scene}:\n      name: .+\n      description: .+\n      default: \[\d{1,3}, \d{1,3}, \d{1,3}\]\n      selector:\n        color_rgb:$`;
+    assert.match(text, new RegExp(input, 'm'), scene);
+    assert.match(text, new RegExp(`^  ${scene}: !input ${scene}$`, 'm'), `${scene} is used`);
+  }
+  assert.doesNotMatch(text, /state_attr\(/, 'the fire’s rgb is one colour today: not read');
+});
+
 test('the README lists every blueprint', () => {
   const readme = readFileSync(new URL('../blueprints/README.md', import.meta.url), 'utf8');
   for (const name of files) assert.ok(readme.includes(`(automation/slowfire_hub/${name})`), name);

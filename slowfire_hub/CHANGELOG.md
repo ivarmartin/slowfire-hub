@@ -2,6 +2,7 @@
 
 ## Next (not released)
 
+- **The room follows the scene, fixed.** The blueprint took its colour from the fire's light, which is one orange whatever the sky, so every scene gave the same colour. Now you pick a colour for each of the five scenes (night, dawn, day, dusk, aurora), with soft defaults. If you already made an automation from it: in **Settings → Automations & scenes → Blueprints**, open its ⋮ menu and choose **Re-import blueprint**. Your automation keeps its TV, lights, brightness and timing, and starts with the default colours. Open it to change them.
 - **Each TV says what it did with a message** (needs a Slowfire on the TV that tells it): a new **Message** sensor per TV, showing `asked`, `busy`, `off`, `cannot-draw` or `old`, and a `told` Moment, so an automation can let you know when a message didn't go up. No words in either.
 - Docs: the TV's answers for lights and triggers. The scene is one of `night`, `dawn`, `day`, `dusk` or `aurora`, and those names won't change. Glow follows the fire's fuel, the same by day and by night. The fire's colour is one colour for now. A message is dropped if a banner already stands, and one older than 30 seconds isn't shown. Gifts and stories wait for a rule on what "now" means, and a TV takes no notice of them until then.
 
