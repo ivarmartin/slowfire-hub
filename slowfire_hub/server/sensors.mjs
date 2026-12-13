@@ -24,7 +24,7 @@
 // The TVs published are kept in sensors.json (the data folder), so a TV removed while the hub was
 // off still loses its entities when it starts again.
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { RESULTS } from './told.mjs';
+import { WORDS } from './told.mjs';
 
 export const PREFIX = 'homeassistant';
 export const BASE = 'slowfire';
@@ -48,7 +48,9 @@ export const MOMENTS = ['log', 'surprise', 'water', 'show', 'message', 'gift', '
 /** What the Moment fires for: the fire's happenings, and a TV telling what it did with a message. */
 export const EVENT_TYPES = [...MOMENTS, 'told'];
 /** A TV's Message sensor: what it last did with a message from Home Assistant (told.mjs). */
-export const TOLD_STATES = ['none', ...RESULTS];
+export const TOLD_STATES = ['none', ...WORDS.message];
+/** A TV's Story sensor: what it last answered a story ask from Home Assistant (docs/story-moments.md). */
+export const STORY_STATES = ['none', ...WORDS.story];
 /** A happening's names for Home Assistant: { show }, { gift } or { story, part? } (never a message's words). */
 const namesOf = (h) => ({ ...(h.name ? { [h.kind]: h.name } : {}), ...(h.part ? { part: h.part } : {}) });
 /** The hub's MQTT entities that do something (they have a command topic, no state). */
@@ -134,6 +136,15 @@ export function entitiesOf({ version, tvs, fire, last, now }) {
       { name: 'Message', default_entity_id: `sensor.slowfire_${name}_message`, device_class: 'enum', options: TOLD_STATES, icon: 'mdi:message-badge' },
       tv.told?.result ?? 'none',
       tv.told ? { at: new Date(tv.told.at).toISOString() } : {},
+    );
+    add(
+      nodeId,
+      'story',
+      'sensor',
+      device,
+      { name: 'Story', default_entity_id: `sensor.slowfire_${name}_story`, device_class: 'enum', options: STORY_STATES, icon: 'mdi:book-open-variant' },
+      tv.story?.result ?? 'none',
+      tv.story ? { at: new Date(tv.story.at).toISOString() } : {},
     );
     add(nodeId, 'last_seen', 'sensor', device, { name: 'Last seen', default_entity_id: `sensor.slowfire_${name}_last_seen`, device_class: 'timestamp', entity_category: 'diagnostic' }, seen);
   }
@@ -248,7 +259,7 @@ export function createSensors({ mqtt, snapshot, file, command = () => ({}), log 
     /** Something happened to the fire: Home Assistant's Moment fires (not kept: an event). */
     moment(h) {
       if (!h || !EVENT_TYPES.includes(h.kind) || !mqtt.connected()) return;
-      const payload = { event_type: h.kind, from: h.from, ...(h.result ? { result: h.result } : {}), ...namesOf(h), ...(h.kind === 'told' ? { tv: String(h.tv ?? '') } : {}) };
+      const payload = { event_type: h.kind, from: h.from, ...(h.result ? { result: h.result } : {}), ...namesOf(h), ...(h.kind === 'told' ? { about: h.about, tv: String(h.tv ?? '') } : {}) };
       mqtt.publish(`${BASE}/${HUB}/moment/event`, JSON.stringify(payload));
     },
   };

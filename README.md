@@ -213,7 +213,15 @@ A TV keeps a result until a poll carrying it is answered 200, so it may come twi
 counts each `seq` once per TV (`told.mjs`). A `seq` that is not a message the hub still holds, or
 anything not in this shape, is ignored. A TV that was off tells nothing ("not seen"); a 401 drops
 them. The hub passes it on as `sensor.slowfire_<tv>_message` (the last result; `none` before any)
-and the Moment with `event_type: told`, `result` and `tv` (the TV's name).
+and the Moment with `event_type: told`, `about: message`, `result` and `tv` (the TV's name).
+
+**A story ask** is told the same way, on the same line (Stories' `docs/story-moments.md`, agreed
+13 Dec 2026): `told=<seq>.<word>` for a `story` happening, one word, no times or names. Its words,
+fixed once written: `asked` (taken: played within 5 minutes or let go; nothing more is told),
+`showing` (`part` left out: the story is in its show now), and the refusals `not-showing`,
+`unknown`, `held`, `off`, `busy`, `cooldown`, `not-yet`, `nobody-about`, `old`. A word of the
+other kind is ignored (`busy` and `off` mean other things for a story). The hub passes it on as
+`sensor.slowfire_<tv>_story` and the Moment with `about: story`.
 
 ### Sensors, through MQTT
 
