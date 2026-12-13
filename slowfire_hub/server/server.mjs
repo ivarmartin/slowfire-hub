@@ -85,7 +85,7 @@ sensors = createSensors({
   mqtt,
   file: `${DATA}/sensors.json`,
   command: (kind, from, detail) => hub.happen(kind, from, detail),
-  snapshot: () => ({ version, tvs: hub.pairing.devices().map((tv) => ({ ...tv, glow: hub.glow.of(tv.id), told: hub.told.of(tv.id) })), fire: hub.fire.view(), last: hub.fire.last(), now: Date.now() }),
+  snapshot: () => ({ version, tvs: hub.pairing.devices().map((tv) => ({ ...tv, glow: hub.glow.of(tv.id), told: hub.told.of(tv.id), story: hub.told.of(tv.id, 'story') })), fire: hub.fire.view(), last: hub.fire.last(), now: Date.now() }),
   log,
 });
 sensors.start();

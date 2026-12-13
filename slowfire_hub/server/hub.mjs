@@ -140,7 +140,7 @@ export function createHub({
   const pairing = createPairing({ file: join(data, 'devices.json'), log });
   const fire = createFire({ file: join(data, 'fire.json'), now });
   const glow = createGlow({ now });
-  const told = createTold({ isMessage: fire.isMessage, now });
+  const told = createTold({ kindOf: fire.kindOf, now });
 
   // The bridge's settings: which entity plays each role, the fire's buttons, the hub's name.
   // (A "pairedOnly" kept from 0.5.0–0.5.1 is ignored: the calendar always needs a key now.)
@@ -380,8 +380,8 @@ export function createHub({
       if (!device) return json(response, 401, { problem: 'Pair this TV first.' }, NO_KEY);
       // (A TV that sends how its fire looks, for lights in Home Assistant: glow.mjs.)
       glow.report(device.id, glowOf(url.searchParams));
-      // (And what it did with Home Assistant's messages: told.mjs. Each counts once, never with words.)
-      for (const { seq, result } of told.report(device.id, toldOf(url.searchParams))) moment({ kind: 'told', from: 'tv', seq, result, tv: device.name });
+      // (And what it did with Home Assistant's messages and story asks: told.mjs. Each counts once, never with words.)
+      for (const { seq, result, about } of told.report(device.id, toldOf(url.searchParams))) moment({ kind: 'told', from: 'tv', seq, result, about, tv: device.name });
       return json(response, 200, fire.view(url.searchParams.get('since')), OPEN);
     }
     const toFire = /^\/fire\/([a-z]{1,20})$/.exec(path);

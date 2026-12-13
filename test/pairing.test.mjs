@@ -361,7 +361,7 @@ test('told: a TV says what it did with a message; each counts once, never with w
   const { seq } = h.hub.fire.trigger('message', { text: 'Dinner is ready' }).happening;
   h.moments.length = 0;
   await h.tv(`/fire?since=0&told=${seq}.cannot-draw`, { key });
-  assert.deepEqual(h.moments, [{ kind: 'told', from: 'tv', seq, result: 'cannot-draw', tv: 'Samsung TV' }]);
+  assert.deepEqual(h.moments, [{ kind: 'told', from: 'tv', seq, result: 'cannot-draw', about: 'message', tv: 'Samsung TV' }]);
   assert.equal(h.hub.told.of(id).result, 'cannot-draw');
   // The poll's answer was lost, so the TV tells again: harmless.
   await h.tv(`/fire?since=0&told=${seq}.cannot-draw`, { key });
@@ -371,4 +371,11 @@ test('told: a TV says what it did with a message; each counts once, never with w
   await h.tv(`/fire?told=${seq}.asked`, {});
   assert.equal(h.moments.length, 1);
   assert.ok(!JSON.stringify(h.moments).includes('Dinner'), 'no words');
+  // A story ask, a second later: the story words, and its own sensor.
+  await new Promise((r) => setTimeout(r, 1010));
+  const story = h.hub.fire.trigger('story', { name: 'birthday', part: 'toast' }).happening.seq;
+  await h.tv(`/fire?told=${story}.nobody-about`, { key });
+  assert.deepEqual(h.moments.at(-1), { kind: 'told', from: 'tv', seq: story, result: 'nobody-about', about: 'story', tv: 'Samsung TV' });
+  assert.equal(h.hub.told.of(id, 'story').result, 'nobody-about');
+  assert.equal(h.hub.told.of(id).result, 'cannot-draw', 'the message sensor keeps its own');
 });

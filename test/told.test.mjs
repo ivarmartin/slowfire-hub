@@ -2,12 +2,18 @@
 // What a TV did with a message from Home Assistant (told.mjs; agreed with Engine, 13 Dec 2026).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { RESULTS, createTold, toldOf } from '../slowfire_hub/server/told.mjs';
+import { RESULTS, WORDS, createTold, toldOf } from '../slowfire_hub/server/told.mjs';
 
 const told = (q) => toldOf(new URLSearchParams(q));
 
 test('the told of a fire poll: seq.result, a list of at most 5, the agreed words only', () => {
   assert.deepEqual(RESULTS, ['asked', 'busy', 'off', 'cannot-draw', 'old'], 'fixed once shipped');
+  assert.deepEqual(
+    WORDS.story,
+    ['asked', 'showing', 'not-showing', 'unknown', 'held', 'off', 'busy', 'cooldown', 'not-yet', 'nobody-about', 'old'],
+    'docs/story-moments.md, fixed once written',
+  );
+  assert.deepEqual(told('told=7.nobody-about,8.showing'), [{ seq: 7, result: 'nobody-about' }, { seq: 8, result: 'showing' }]);
   assert.deepEqual(told(''), []);
   assert.deepEqual(told('told=12.asked'), [{ seq: 12, result: 'asked' }]);
   assert.deepEqual(told('told=12.asked,13.busy'), [{ seq: 12, result: 'asked' }, { seq: 13, result: 'busy' }]);
@@ -22,13 +28,17 @@ test('the told of a fire poll: seq.result, a list of at most 5, the agreed words
 
 test('each seq counts once per TV; only messages the hub holds; the last is kept', () => {
   let t = 1000;
-  const held = new Set([12, 13]);
-  const tld = createTold({ isMessage: (s) => held.has(s), now: () => t });
+  const kinds = { 12: 'message', 13: 'message', 20: 'story', 30: 'log' };
+  const tld = createTold({ kindOf: (s) => kinds[s] ?? null, now: () => t });
   assert.equal(tld.of('a'), null);
-  assert.deepEqual(tld.report('a', [{ seq: 12, result: 'asked' }, { seq: 99, result: 'busy' }]), [{ seq: 12, result: 'asked' }]);
+  assert.deepEqual(tld.report('a', [{ seq: 12, result: 'asked' }, { seq: 99, result: 'busy' }]), [{ seq: 12, result: 'asked', about: 'message' }]);
   t = 2000;
-  assert.deepEqual(tld.report('a', [{ seq: 12, result: 'asked' }, { seq: 13, result: 'busy' }]), [{ seq: 13, result: 'busy' }], 'a repeat is harmless');
-  assert.deepEqual(tld.report('b', [{ seq: 12, result: 'old' }]), [{ seq: 12, result: 'old' }], 'each TV tells its own');
+  assert.deepEqual(tld.report('a', [{ seq: 12, result: 'asked' }, { seq: 13, result: 'busy' }]), [{ seq: 13, result: 'busy', about: 'message' }], 'a repeat is harmless');
+  assert.deepEqual(tld.report('b', [{ seq: 12, result: 'old' }]), [{ seq: 12, result: 'old', about: 'message' }], 'each TV tells its own');
+  // A story ask takes the story words; a word of the other kind, or a happening that is neither, is ignored.
+  assert.deepEqual(tld.report('a', [{ seq: 12, result: 'cooldown' }, { seq: 30, result: 'asked' }, { seq: 20, result: 'cannot-draw' }]), []);
+  assert.deepEqual(tld.report('a', [{ seq: 20, result: 'cooldown' }]), [{ seq: 20, result: 'cooldown', about: 'story' }]);
+  assert.deepEqual(tld.of('a', 'story'), { seq: 20, result: 'cooldown', at: 2000 });
   assert.deepEqual(tld.of('a'), { seq: 13, result: 'busy', at: 2000 });
   tld.forget('a');
   assert.equal(tld.of('a'), null);
