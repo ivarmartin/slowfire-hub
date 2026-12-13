@@ -162,14 +162,15 @@ and a value not in this shape is ignored.
 
 | Parameter | Shape | What |
 | --- | --- | --- |
-| `glow` | `0` to `1`, at most 4 decimals | how brightly the fire glows now (what a light near it would do) |
-| `scene` | a–z, 1 to 20 letters | the scene on screen: `dusk`, `night`, `aurora`… (names stay once shipped) |
-| `rgb` | 6 hex digits | the colour of the fire's light now |
+| `glow` | `0` to `1`, at most 4 decimals | the fire's steady strength as drawn, without its flicker: blaze × size^1.25. 1 is a full fire at night; about 0.55 full by day (the drawn fire is dimmer); about 0.07 at embers. HA can scale it; a lamp that wants a flicker makes its own |
+| `scene` | one of `night`, `dawn`, `day`, `dusk`, `aurora` | the sky's phase by the sun's height (below −6° night, above +6° day, between dawn rising and dusk setting); `aurora` instead of `night` while the aurora is out. Never a story or booking. These five never change; more may come |
+| `rgb` | 6 hex digits | the colour of the fire's light. Today always `ff8a3c` (the picture's light is one colour): don't expect it to move |
 
 The hub (`glow.mjs`) smooths the glow (time constant 4 s), so a light follows without jumping
 between polls; a TV not heard for 20 s fades to 0 and loses its scene. It is kept in memory only
 and goes to Home Assistant as `sensor.slowfire_<tv>_glow` and `_scene` (2 % steps, at most once a
 second). No booking text, ever: that would reopen the question of encrypting the TV–phone link.
+The TV reads these at poll time only (Engine's answer, 13 Dec 2026).
 
 ### Triggers: what a TV gets (proposed, for Engine)
 
@@ -181,12 +182,17 @@ these kinds itself (`POST /fire/message` is 404).
 
 | `kind` | Also | The TV |
 | --- | --- | --- |
-| `message` | `text`: 1 to 40 letters, spaces as the banner has them, no control characters | puts it on the banner now, as the Companion's banner does, with the banner's own rule (`cleanText`, `textProblems`); one it cannot draw is not shown |
-| `gift` | `name`: a–z, 1 to 20 | plays that gift or party now, as the Companion's trigger does; an unknown name, nothing |
-| `story` | `name`, and `part` if one: a–z, 1 to 20 | plays that story, or that part of it, now; unknown, nothing |
+| `message` | `text`: 1 to 40 letters, spaces as the banner has them, no control characters | asks for it on the banner now, by the Companion's banner path (`cleanText`, `textProblems`, 40 letters, `host.banner()`); the foxes raise it over a few minutes. One it cannot draw, or one asked while a banner already stands or no ground is free, is dropped, not queued |
+| `gift` | `name`: a–z, 1 to 20 | nothing yet: a gift builds over minutes to hours, so what "now" means is a rule for Stories to write. Until then the TV skips it |
+| `story` | `name`, and `part` if one: a–z, 1 to 20 | nothing yet, as `gift` |
 
 Nothing is booked and no setting changes. A TV from before skips kinds it does not know (0.44
 does: `src/device/hub-fire.ts`). At most one of these a second from all of Home Assistant.
+
+**Only fresh ones play.** The hub keeps happenings 10 minutes. A TV plays a message, gift or
+story only if the answer's top-level `at` minus the entry's `at` is 30 s or less (both the hub's
+clock), so a hub back from a while away doesn't replay them. Every `GET /fire` answer keeps its
+top-level `at`. The TV never shows a message's words on its Debug page and never logs them.
 
 ### Sensors, through MQTT
 

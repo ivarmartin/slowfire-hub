@@ -126,8 +126,8 @@ whether the sensors are connected. Without Mosquitto there are no sensors; every
 | `binary_sensor.slowfire_<tv>_online`   | each TV: on while its Slowfire app is running               |
 | `sensor.slowfire_<tv>_app_version`     | each TV: its Slowfire version (from 0.44)                   |
 | `sensor.slowfire_<tv>_last_seen`       | each TV: when it last asked, to the minute                  |
-| `sensor.slowfire_<tv>_glow`            | each TV: how brightly its fire glows, 0–100 % in steps of 2, smoothed; its light's colour in `rgb` |
-| `sensor.slowfire_<tv>_scene`           | each TV: the scene it shows (`dusk`, `night`, `aurora`…; `none`), with its colour in `rgb` |
+| `sensor.slowfire_<tv>_glow`            | each TV: how brightly its fire glows as drawn, 0–100 % in steps of 2, smoothed (100 a full fire at night, about 55 by day, a few % at embers); its light's colour in `rgb` |
+| `sensor.slowfire_<tv>_scene`           | each TV: the sky it shows: `night`, `dawn`, `day`, `dusk` or `aurora` (`none` while it sends none), with the fire's colour in `rgb` |
 | `event.slowfire_moment`                | fires for each log, surprise, water, show, message, gift and story, from a TV, a button or an automation (`event_type`; `from`; `result`; `show`, `gift`, `story`, `part`; never a message's words) |
 
 `<tv>` is the TV's name when its sensors first appeared, in lower case (`The Frame`: `the_frame`). Renaming a
@@ -135,7 +135,8 @@ TV in the panel renames its device, and its entities keep their ids. Removing a 
 device and entities. These names stay as they are: build automations on them.
 
 Glow and scene need a Slowfire on the TV that sends them (not yet); until then they stay at 0 and
-`none`. The moment works now.
+`none`. The moment works now. The five scene names will not change. The fire's colour (`rgb`) is
+one colour today, so don't build automations expecting it to move.
 
 **Lights.** The hub changes no light: the blueprints do, as automations of your own (see the
 blueprints' README): a light that glows with the fire, the room following the scene, and
@@ -164,16 +165,22 @@ events from an automation or a script (**Developer tools → Events** to try one
 | --- | --- | --- |
 | `slowfire_show` | `name`: `log`, `surprise`, `water` or a show's name | the fire (as before) |
 | `slowfire_message` | `text`: the words | a message on the banner, exactly as you typed it |
-| `slowfire_gift` | `name`: a gift or party, by its name | that gift, now |
-| `slowfire_story` | `name`, and `part` if you want one part | that story, or one part of it, now |
+| `slowfire_gift` | `name`: a gift or party, by its name | nothing on the TV yet (see below) |
+| `slowfire_story` | `name`, and `part` if you want one part | nothing on the TV yet (see below) |
 
 **These event names and their data are a promise: they will not change.**
 
 A message follows the banner's rule: **never empty, at most 40 letters**, and it is never cut or
 changed (runs of spaces become one, as on the banner). A message that breaks the rule is not sent,
 and the add-on's **Log** says why. The TV checks it again when it plays it, and a sign the banner
-cannot draw stops it there. A gift, story or part is a word, a to z; a TV that does not know the
-name plays nothing. At most one message, gift or story a second.
+cannot draw stops it there. The foxes raise it over a few minutes. If a banner is already up, or
+there's no room for one, the message is dropped, not saved for later. A message older than 30
+seconds when a TV hears it is not shown. A gift, story or part is a word, a to z. At most one
+message, gift or story a second.
+
+Gifts and stories build over minutes or hours on the TV, so what "now" means for them is still
+to be decided. Until then a TV takes no notice of them; the events are there so automations can
+be ready.
 
 With the Mosquitto broker (see **Sensors in Home Assistant**) the hub also has, on its device:
 

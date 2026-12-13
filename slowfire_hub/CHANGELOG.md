@@ -1,5 +1,9 @@
 # Changelog
 
+## Next (not released)
+
+- Docs: the TV's answers for lights and triggers. The scene is one of `night`, `dawn`, `day`, `dusk` or `aurora`, and those names won't change. Glow is the fire as drawn: dimmer by day. The fire's colour is one colour for now. A message is dropped if a banner already stands, and one older than 30 seconds isn't shown. Gifts and stories wait for a rule on what "now" means, and a TV takes no notice of them until then.
+
 ## 0.10.0
 
 - **Sensors in Home Assistant.** With the Mosquitto broker add-on, the hub and each paired TV show up as devices: the fire's fuel, the last thing that happened to it, how many TVs are paired and online, and for each TV whether it is on, its Slowfire version and when it was last seen. They come back by themselves after a restart. The add-on now asks for Home Assistant's MQTT service.
