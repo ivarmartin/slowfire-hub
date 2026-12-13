@@ -24,6 +24,7 @@
 // The TVs published are kept in sensors.json (the data folder), so a TV removed while the hub was
 // off still loses its entities when it starts again.
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { RESULTS } from './told.mjs';
 
 export const PREFIX = 'homeassistant';
 export const BASE = 'slowfire';
@@ -44,6 +45,10 @@ export const slug = (text) =>
 
 /** The kinds of moment the event entity knows (the fire's happenings, for now). */
 export const MOMENTS = ['log', 'surprise', 'water', 'show', 'message', 'gift', 'story'];
+/** What the Moment fires for: the fire's happenings, and a TV telling what it did with a message. */
+export const EVENT_TYPES = [...MOMENTS, 'told'];
+/** A TV's Message sensor: what it last did with a message from Home Assistant (told.mjs). */
+export const TOLD_STATES = ['none', ...RESULTS];
 /** A happening's names for Home Assistant: { show }, { gift } or { story, part? } (never a message's words). */
 const namesOf = (h) => ({ ...(h.name ? { [h.kind]: h.name } : {}), ...(h.part ? { part: h.part } : {}) });
 /** The hub's MQTT entities that do something (they have a command topic, no state). */
@@ -94,7 +99,7 @@ export function entitiesOf({ version, tvs, fire, last, now }) {
     last ? { at: new Date(last.at).toISOString(), from: last.from, ...(last.result ? { result: last.result } : {}), ...namesOf(last) } : {},
   );
   add(HUB, 'tvs_paired', 'sensor', hubDevice, { name: 'Paired TVs', default_entity_id: 'sensor.slowfire_tvs_paired', state_class: 'measurement', icon: 'mdi:television' }, String(tvs.length));
-  add(HUB, 'moment', 'event', hubDevice, { name: 'Moment', default_entity_id: 'event.slowfire_moment', event_types: [...MOMENTS], icon: 'mdi:fire' }, undefined);
+  add(HUB, 'moment', 'event', hubDevice, { name: 'Moment', default_entity_id: 'event.slowfire_moment', event_types: [...EVENT_TYPES], icon: 'mdi:fire' }, undefined);
   // Triggers (step three): the fire's three buttons, and a message through notify.send_message.
   const ICONS = { log: 'mdi:pine-tree-fire', surprise: 'mdi:star-shooting', water: 'mdi:water' };
   const NAMES = { log: 'Log on the fire', surprise: 'Surprise', water: 'Water on the fire' };
@@ -121,6 +126,15 @@ export function entitiesOf({ version, tvs, fire, last, now }) {
       { rgb: look?.rgb ? rgbOf(look.rgb) : null },
     );
     add(nodeId, 'scene', 'sensor', device, { name: 'Scene', default_entity_id: `sensor.slowfire_${name}_scene`, icon: 'mdi:image-filter-hdr' }, look?.scene ?? 'none', { rgb: look?.rgb ? rgbOf(look.rgb) : null });
+    add(
+      nodeId,
+      'message',
+      'sensor',
+      device,
+      { name: 'Message', default_entity_id: `sensor.slowfire_${name}_message`, device_class: 'enum', options: TOLD_STATES, icon: 'mdi:message-badge' },
+      tv.told?.result ?? 'none',
+      tv.told ? { at: new Date(tv.told.at).toISOString() } : {},
+    );
     add(nodeId, 'last_seen', 'sensor', device, { name: 'Last seen', default_entity_id: `sensor.slowfire_${name}_last_seen`, device_class: 'timestamp', entity_category: 'diagnostic' }, seen);
   }
   return list;
@@ -233,8 +247,8 @@ export function createSensors({ mqtt, snapshot, file, command = () => ({}), log 
     sync,
     /** Something happened to the fire: Home Assistant's Moment fires (not kept: an event). */
     moment(h) {
-      if (!h || !MOMENTS.includes(h.kind) || !mqtt.connected()) return;
-      const payload = { event_type: h.kind, from: h.from, ...(h.result ? { result: h.result } : {}), ...namesOf(h) };
+      if (!h || !EVENT_TYPES.includes(h.kind) || !mqtt.connected()) return;
+      const payload = { event_type: h.kind, from: h.from, ...(h.result ? { result: h.result } : {}), ...namesOf(h), ...(h.kind === 'told' ? { tv: String(h.tv ?? '') } : {}) };
       mqtt.publish(`${BASE}/${HUB}/moment/event`, JSON.stringify(payload));
     },
   };

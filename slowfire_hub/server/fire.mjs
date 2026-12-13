@@ -168,6 +168,9 @@ export function createFire({ file, now = Date.now, seed = () => randomInt(0, 2 *
     /** The last thing that happened to the fire (kept across restarts), or null. */
     last: () => fire.last,
 
+    /** Whether seq is a message the hub still holds (what a TV may tell about: told.mjs). */
+    isMessage: (seq) => happened.some((h) => h.seq === seq && h.kind === 'message'),
+
     /**
      * The fire now, and (with `since`) what happened after that seq. For TVs, without the
      * happenings' sources (`withSources` is the planner's).

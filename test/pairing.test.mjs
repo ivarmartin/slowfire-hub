@@ -354,3 +354,21 @@ test('lights: a TV’s fire poll may carry its glow, scene and colour; every hap
   h.events.act('surprise', 'automation', { name: 'x' });
   assert.deepEqual(h.moments.map((m) => [m.kind, m.from]), [['log', 'tv'], ['surprise', 'automation']]);
 });
+
+test('told: a TV says what it did with a message; each counts once, never with words', async () => {
+  const h = await hub();
+  const { key, id } = await pair(h);
+  const { seq } = h.hub.fire.trigger('message', { text: 'Dinner is ready' }).happening;
+  h.moments.length = 0;
+  await h.tv(`/fire?since=0&told=${seq}.cannot-draw`, { key });
+  assert.deepEqual(h.moments, [{ kind: 'told', from: 'tv', seq, result: 'cannot-draw', tv: 'Samsung TV' }]);
+  assert.equal(h.hub.told.of(id).result, 'cannot-draw');
+  // The poll's answer was lost, so the TV tells again: harmless.
+  await h.tv(`/fire?since=0&told=${seq}.cannot-draw`, { key });
+  assert.equal(h.moments.length, 1, 'a repeat counts once');
+  // Not a message the hub holds, a word not agreed, or not paired: nothing.
+  await h.tv(`/fire?told=999.asked,${seq}.shown`, { key });
+  await h.tv(`/fire?told=${seq}.asked`, {});
+  assert.equal(h.moments.length, 1);
+  assert.ok(!JSON.stringify(h.moments).includes('Dinner'), 'no words');
+});

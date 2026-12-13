@@ -128,7 +128,8 @@ whether the sensors are connected. Without Mosquitto there are no sensors; every
 | `sensor.slowfire_<tv>_last_seen`       | each TV: when it last asked, to the minute                  |
 | `sensor.slowfire_<tv>_glow`            | each TV: how brightly its fire burns, 0–100 % in steps of 2, smoothed (100 a full fire, by day and by night; a few % at embers); its light's colour in `rgb` |
 | `sensor.slowfire_<tv>_scene`           | each TV: the sky it shows: `night`, `dawn`, `day`, `dusk` or `aurora` (`none` while it sends none), with the fire's colour in `rgb` |
-| `event.slowfire_moment`                | fires for each log, surprise, water, show, message, gift and story, from a TV, a button or an automation (`event_type`; `from`; `result`; `show`, `gift`, `story`, `part`; never a message's words) |
+| `sensor.slowfire_<tv>_message`         | each TV: what it did with the last message from Home Assistant: `asked` (on its way to the banner), `busy` (a banner already stands), `off` (the Emberfolk are off on that TV), `cannot-draw` (letters the banner can't draw), `old` (it came too late); `none` before any |
+| `event.slowfire_moment`                | fires for each log, surprise, water, show, message, gift and story, from a TV, a button or an automation (`event_type`; `from`; `result`; `show`, `gift`, `story`, `part`; never a message's words); and `told` when a TV says what it did with a message (`result` as above, `tv` its name) |
 
 `<tv>` is the TV's name when its sensors first appeared, in lower case (`The Frame`: `the_frame`). Renaming a
 TV in the panel renames its device, and its entities keep their ids. Removing a TV removes its
@@ -175,7 +176,8 @@ changed (runs of spaces become one, as on the banner). A message that breaks the
 and the add-on's **Log** says why. The TV checks it again when it plays it, and a sign the banner
 cannot draw stops it there. The foxes raise it over a few minutes. If a banner is already up, or
 there's no room for one, the message is dropped, not saved for later. A message older than 30
-seconds when a TV hears it is not shown. A gift, story or part is a word, a to z. At most one
+seconds when a TV hears it is not shown. Each TV says what it did with it, on its **Message**
+sensor and as a `told` Moment, so an automation can tell you when a message didn't go up. A gift, story or part is a word, a to z. At most one
 message, gift or story a second.
 
 Gifts and stories build over minutes or hours on the TV, so what "now" means for them is still

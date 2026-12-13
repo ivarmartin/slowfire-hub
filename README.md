@@ -182,7 +182,7 @@ these kinds itself (`POST /fire/message` is 404).
 
 | `kind` | Also | The TV |
 | --- | --- | --- |
-| `message` | `text`: 1 to 40 letters, spaces as the banner has them, no control characters | asks for it on the banner now, by the Companion's banner path (`cleanText`, `textProblems`, 40 letters, `host.banner()`); the foxes raise it over a few minutes. One it cannot draw, or one asked while a banner already stands or no ground is free, is dropped, not queued |
+| `message` | `text`: 1 to 40 letters, spaces as the banner has them, no control characters | asks for it on the banner now, by the Companion's banner path (`cleanText`, `textProblems`, 40 letters, `host.banner()`); the foxes raise it over a few minutes. One it cannot draw, or one asked while a banner already stands, no ground is free or the Emberfolk are off, is dropped, not queued; it tells the hub which (`told`, below) |
 | `gift` | `name`: a–z, 1 to 20 | nothing yet: a gift builds over minutes to hours, so what "now" means is a rule for Stories to write. Until then the TV skips it |
 | `story` | `name`, and `part` if one: a–z, 1 to 20 | nothing yet, as `gift` |
 
@@ -193,6 +193,27 @@ does: `src/device/hub-fire.ts`). At most one of these a second from all of Home 
 story only if the answer's top-level `at` minus the entry's `at` is 30 s or less (both the hub's
 clock), so a hub back from a while away doesn't replay them. Every `GET /fire` answer keeps its
 top-level `at`. The TV never shows a message's words on its Debug page and never logs them.
+
+### Told: what a TV did with a message (agreed with Engine)
+
+So nothing from Home Assistant is dropped without a word, while the TV stays the authority on
+what its banner can draw, a TV adds to its next fire poll what it did with each message:
+`told=<seq>.<result>[,…]`, at most 5 a poll, the oldest first. No words, only the message's
+`seq` and one of these, fixed once shipped:
+
+| `result` | The TV |
+| --- | --- |
+| `asked` | asked for the banner; the foxes raise it over a few minutes |
+| `busy` | dropped it: a banner already stands, or there is no ground for one |
+| `off` | dropped it: the Emberfolk are switched off on this TV |
+| `cannot-draw` | dropped it: the banner cannot draw its letters |
+| `old` | did not show it: it came more than 30 s late |
+
+A TV keeps a result until a poll carrying it is answered 200, so it may come twice: the hub
+counts each `seq` once per TV (`told.mjs`). A `seq` that is not a message the hub still holds, or
+anything not in this shape, is ignored. A TV that was off tells nothing ("not seen"); a 401 drops
+them. The hub passes it on as `sensor.slowfire_<tv>_message` (the last result; `none` before any)
+and the Moment with `event_type: told`, `result` and `tv` (the TV's name).
 
 ### Sensors, through MQTT
 

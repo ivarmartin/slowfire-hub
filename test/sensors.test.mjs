@@ -52,14 +52,16 @@ test('the hub and each TV: their entities, devices and states', () => {
   const by = Object.fromEntries(list.map((e) => [e.key, e]));
   assert.deepEqual(Object.keys(by), [
     'hub/fire', 'hub/last_happening', 'hub/tvs_paired', 'hub/moment', 'hub/log', 'hub/surprise', 'hub/water', 'hub/message', 'hub/tvs_online',
-    'tv_AbC-1_x/online', 'tv_AbC-1_x/app_version', 'tv_AbC-1_x/glow', 'tv_AbC-1_x/scene', 'tv_AbC-1_x/last_seen',
-    'tv_zz/online', 'tv_zz/app_version', 'tv_zz/glow', 'tv_zz/scene', 'tv_zz/last_seen',
+    'tv_AbC-1_x/online', 'tv_AbC-1_x/app_version', 'tv_AbC-1_x/glow', 'tv_AbC-1_x/scene', 'tv_AbC-1_x/message', 'tv_AbC-1_x/last_seen',
+    'tv_zz/online', 'tv_zz/app_version', 'tv_zz/glow', 'tv_zz/scene', 'tv_zz/message', 'tv_zz/last_seen',
   ]);
   // Lights: the moment is an event entity (no state); a TV that sends no glow has 0 and no scene.
   assert.equal(by['hub/moment'].component, 'event');
   assert.equal(by['hub/moment'].state, undefined);
   assert.equal(by['hub/moment'].config.state_topic, 'slowfire/hub/moment/event');
-  assert.deepEqual(by['hub/moment'].config.event_types, ['log', 'surprise', 'water', 'show', 'message', 'gift', 'story']);
+  assert.deepEqual(by['hub/moment'].config.event_types, ['log', 'surprise', 'water', 'show', 'message', 'gift', 'story', 'told']);
+  assert.equal(by['tv_zz/message'].state, 'none', 'a TV that told nothing yet');
+  assert.deepEqual(by['tv_zz/message'].config.options, ['none', 'asked', 'busy', 'off', 'cannot-draw', 'old']);
   assert.equal(by['tv_zz/glow'].state, '0');
   assert.equal(by['tv_zz/scene'].state, 'none');
   assert.equal(by['tv_zz/glow'].config.state_class, undefined, 'no long-term statistics of the glow');
