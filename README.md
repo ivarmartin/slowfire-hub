@@ -188,7 +188,7 @@ these kinds itself (`POST /fire/message` is 404).
 Nothing is booked and no setting changes. A TV from before skips kinds it does not know (0.44
 does: `src/device/hub-fire.ts`). At most one of these a second from all of Home Assistant.
 
-### Sensors, through MQTT (not released)
+### Sensors, through MQTT
 
 `services: [mqtt:want]` in `config.yaml`. Home Assistant makes devices only for an integration or
 for MQTT discovery, and the hub is an add-on, so with the Mosquitto add-on installed the hub asks

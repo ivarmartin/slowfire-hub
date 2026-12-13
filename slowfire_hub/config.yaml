@@ -1,5 +1,5 @@
 name: Slowfire Hub
-version: "0.9.0"
+version: "0.10.0"
 slug: slowfire_hub
 description: "Home Assistant for the Slowfire TV app: pair TVs, feed their shared fire from buttons and automations, and give them your weather"
 url: https://github.com/ivarmartin/slowfire-hub

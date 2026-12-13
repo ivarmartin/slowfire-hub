@@ -109,7 +109,7 @@ reached from a TV.
 If the add-on's **Log** says Home Assistant refused to tell the hub about `slowfire_show`,
 automations cannot reach the fire, but buttons still can.
 
-## Sensors in Home Assistant (not released)
+## Sensors in Home Assistant
 
 With the **Mosquitto broker** add-on installed (Settings, Add-ons, Add-on Store; and its MQTT
 integration set up), the hub shows up in Home Assistant as a device, **Slowfire Hub**, and so
@@ -154,7 +154,7 @@ recorder:
 They come back by themselves when Home Assistant or the hub restarts. While the hub is stopped
 they show *unavailable*. No booking, place, address or key is ever in them.
 
-## Triggers: make something happen now (not released)
+## Triggers: make something happen now
 
 Home Assistant reads the hub and makes things happen; it is not the calendar and never changes a
 TV's settings. Each trigger happens **now**, on every paired TV, and books nothing. Fire these
