@@ -10,7 +10,7 @@ test('the told of a fire poll: seq.result, a list of at most 5, the agreed words
   assert.deepEqual(RESULTS, ['asked', 'busy', 'off', 'cannot-draw', 'old'], 'fixed once shipped');
   assert.deepEqual(
     WORDS.story,
-    ['asked', 'showing', 'not-showing', 'unknown', 'held', 'off', 'busy', 'cooldown', 'not-yet', 'nobody-about', 'old'],
+    ['asked', 'playing', 'let-go', 'showing', 'not-showing', 'unknown', 'held', 'off', 'busy', 'cooldown', 'not-yet', 'nobody-about', 'old'],
     'docs/story-moments.md, fixed once written',
   );
   assert.deepEqual(told('told=7.nobody-about,8.showing'), [{ seq: 7, result: 'nobody-about' }, { seq: 8, result: 'showing' }]);
@@ -42,4 +42,19 @@ test('each seq counts once per TV; only messages the hub holds; the last is kept
   assert.deepEqual(tld.of('a'), { seq: 13, result: 'busy', at: 2000 });
   tld.forget('a');
   assert.equal(tld.of('a'), null);
+});
+
+test('a story ask that was asked tells one more word on the same seq: playing or let-go', () => {
+  const kinds = { 12: 'message', 14: 'story', 15: 'story', 16: 'story', 17: 'story' };
+  const tld = createTold({ kindOf: (s) => kinds[s] ?? null, now: () => 1 });
+  const words = (id, q) => tld.report(id, told(`told=${q}`)).map((r) => `${r.seq}.${r.result}`);
+  assert.deepEqual(words('a', '14.asked'), ['14.asked']);
+  delete kinds[14]; // the hub's list of happenings has moved on
+  assert.deepEqual(words('a', '14.asked,14.playing'), ['14.playing'], 'the repeat is dropped, the second word is not');
+  assert.equal(tld.of('a', 'story').result, 'playing');
+  assert.deepEqual(words('a', '14.asked,14.playing,14.let-go'), [], 'one more word only, and never back to asked');
+  assert.equal(tld.of('a', 'story').result, 'playing');
+  assert.deepEqual(words('a', '15.asked,15.let-go'), ['15.asked', '15.let-go'], 'both in one poll');
+  assert.deepEqual(words('a', '16.busy,16.playing,17.showing,17.let-go'), ['16.busy', '17.showing'], 'a refusal and showing are final');
+  assert.deepEqual(words('a', '12.asked,12.playing'), ['12.asked'], 'a message has no second word');
 });

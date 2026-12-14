@@ -11,19 +11,25 @@
 //            off          the Emberfolk are switched off on this TV, so no banner: dropped
 //            cannot-draw  the banner cannot draw its letters: dropped
 //            old          it reached the TV more than 30 seconds late: not shown
-//   story:   asked        taken: played within 5 minutes once its figures are free, or let go
+//   story:   asked        taken: played within 5 minutes once its figures are free, or let go;
+//                         one more word follows on the same seq:
+//            playing      the first figure the moment took has set off, or
+//            let-go       the ask is given up
 //            showing      (part left out) the story is in its show on this TV now
 //            not-showing, unknown, held, off, busy, cooldown, not-yet, nobody-about, old:
 //                         refused, as docs/story-moments.md says
 // No words of a message, no times, no names, ever. A TV that was off sends nothing ("not seen").
-// A TV sends a result again if its poll was not answered, so the same seq from the same TV counts
-// once. Kept in memory only.
+// A TV sends a result again if its poll was not answered, so the same word on the same seq from
+// the same TV counts once. Only a story's "asked" may be followed by another word, and only by one.
+// Kept in memory only.
 
 /** What a TV can tell, by what it is about. Fixed once shipped: automations match on them. */
 export const WORDS = {
   message: ['asked', 'busy', 'off', 'cannot-draw', 'old'],
-  story: ['asked', 'showing', 'not-showing', 'unknown', 'held', 'off', 'busy', 'cooldown', 'not-yet', 'nobody-about', 'old'],
+  story: ['asked', 'playing', 'let-go', 'showing', 'not-showing', 'unknown', 'held', 'off', 'busy', 'cooldown', 'not-yet', 'nobody-about', 'old'],
 };
+/** What may follow a story's "asked", once, on the same seq. */
+const AFTER_ASKED = ['playing', 'let-go'];
 /** (The message words, by their first name.) */
 export const RESULTS = WORDS.message;
 export const ABOUT = Object.keys(WORDS);
@@ -52,19 +58,22 @@ export function toldOf(params) {
  * @param {() => number} [o.now]
  */
 export function createTold({ kindOf, now = Date.now }) {
-  /** TV id -> { seen: Map(seq -> result), last: { message?, story? }: { seq, result, at } } */
+  /** TV id -> { seen: Map(seq -> { result, about }), last: { message?, story? }: { seq, result, at } } */
   const tvs = new Map();
   return {
-    /** A TV's poll told these; returns the new ones ({ seq, result, about }), each once per TV. */
+    /** A TV's poll told these; returns the new ones ({ seq, result, about }), each word once per TV. */
     report(id, list) {
       const fresh = [];
       for (const { seq, result } of list) {
-        const about = kindOf(seq);
-        if (!WORDS[about]?.includes(result)) continue;
         let s = tvs.get(id);
+        const before = s?.seen.get(seq);
+        // What the seq was about is kept with its first word: the second can come after the hub's
+        // list of happenings (the last 20) has moved on.
+        const about = before?.about ?? kindOf(seq);
+        if (!WORDS[about]?.includes(result)) continue;
+        if (before && !(about === 'story' && before.result === 'asked' && AFTER_ASKED.includes(result))) continue;
         if (!s) tvs.set(id, (s = { seen: new Map(), last: {} }));
-        if (s.seen.has(seq)) continue;
-        s.seen.set(seq, result);
+        s.seen.set(seq, { result, about });
         if (s.seen.size > REMEMBER) s.seen.delete(s.seen.keys().next().value);
         s.last[about] = { seq, result, at: now() };
         fresh.push({ seq, result, about });

@@ -1,8 +1,11 @@
 # Changelog
 
+## Next
+
+- **Each TV answers a story ask** (needs a Slowfire on the TV with story moments, still to come): a new **Story** sensor per TV, showing `asked` and then `playing` (the moment has begun) or `let-go` (given up), or else `showing` or why not (`not-showing`, `unknown`, `held`, `off`, `busy`, `cooldown`, `not-yet`, `nobody-about`, `old`), and a `told` Moment with `about: story`. No times or names in either.
+
 ## 0.11.0
 
-- **Each TV answers a story ask** (needs a Slowfire on the TV with story moments, still to come): a new **Story** sensor per TV, showing `asked`, `showing` or why not (`not-showing`, `unknown`, `held`, `off`, `busy`, `cooldown`, `not-yet`, `nobody-about`, `old`), and a `told` Moment with `about: story`. No times or names in either.
 - **The room follows the scene, fixed.** The blueprint took its colour from the fire's light, which is one orange whatever the sky, so every scene gave the same colour. Now you pick a colour for each of the five scenes (night, dawn, day, dusk, aurora), with soft defaults. If you already made an automation from it: in **Settings → Automations & scenes → Blueprints**, open its ⋮ menu and choose **Re-import blueprint**. Your automation keeps its TV, lights, brightness and timing, and starts with the default colours. Open it to change them.
 - **Each TV says what it did with a message** (needs a Slowfire newer than 0.44 on the TV): a new **Message** sensor per TV, showing `asked`, `busy`, `off`, `cannot-draw` or `old`, and a `told` Moment, so an automation can let you know when a message didn't go up. No words in either.
 - Glow, scene and messages now have their TV side, in Slowfire versions newer than 0.44; on 0.44 and older they do nothing.

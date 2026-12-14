@@ -216,8 +216,10 @@ them. The hub passes it on as `sensor.slowfire_<tv>_message` (the last result; `
 and the Moment with `event_type: told`, `about: message`, `result` and `tv` (the TV's name).
 
 **A story ask** is told the same way, on the same line (Stories' `docs/story-moments.md`, agreed
-13 Dec 2026): `told=<seq>.<word>` for a `story` happening, one word, no times or names. Its words,
-fixed once written: `asked` (taken: played within 5 minutes or let go; nothing more is told),
+13 and 14 Dec 2026): `told=<seq>.<word>` for a `story` happening, no times or names. Its words,
+fixed once written: `asked` (taken: played within 5 minutes or let go), then once more on the same
+`seq` either `playing` (the first figure it took has set off) or `let-go` (given up), and nothing at
+the end; the hub counts each word once and takes no other second word. Or one final word:
 `showing` (`part` left out: the story is in its show now), and the refusals `not-showing`,
 `unknown`, `held`, `off`, `busy`, `cooldown`, `not-yet`, `nobody-about`, `old`. A word of the
 other kind is ignored (`busy` and `off` mean other things for a story). The hub passes it on as

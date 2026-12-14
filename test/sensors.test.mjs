@@ -63,7 +63,7 @@ test('the hub and each TV: their entities, devices and states', () => {
   assert.equal(by['tv_zz/message'].state, 'none', 'a TV that told nothing yet');
   assert.deepEqual(by['tv_zz/message'].config.options, ['none', 'asked', 'busy', 'off', 'cannot-draw', 'old']);
   assert.equal(by['tv_zz/story'].state, 'none');
-  assert.equal(by['tv_zz/story'].config.options.length, 12, 'none and the eleven story words');
+  assert.equal(by['tv_zz/story'].config.options.length, 14, 'none and the thirteen story words');
   assert.equal(by['tv_zz/glow'].state, '0');
   assert.equal(by['tv_zz/scene'].state, 'none');
   assert.equal(by['tv_zz/glow'].config.state_class, undefined, 'no long-term statistics of the glow');
