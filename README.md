@@ -154,7 +154,7 @@ hub:
 
 It changes nothing. The one action it calls, `weather.get_forecasts`, only reads.
 
-### Lights: what a TV adds to its fire poll (proposed, for Engine)
+### Lights: what a TV adds to its fire poll (TV after 0.44)
 
 Nothing new to ask and no more polls: on the `GET /fire` it already sends every few seconds, a
 TV adds how its fire looks now. All optional and each on its own; a hub before this ignores them,
@@ -172,7 +172,7 @@ and goes to Home Assistant as `sensor.slowfire_<tv>_glow` and `_scene` (2 % step
 second). No booking text, ever: that would reopen the question of encrypting the TV–phone link.
 The TV reads these at poll time only (Engine's answer, 13 Dec 2026).
 
-### Triggers: what a TV gets (proposed, for Engine)
+### Triggers: what a TV gets (messages: TV after 0.44)
 
 Home Assistant makes something happen **now** (events `slowfire_message { text }`,
 `slowfire_gift { name }`, `slowfire_story { name, part? }`, and the MQTT entities
@@ -251,7 +251,7 @@ requests with a key send `Authorization: Bearer <key>`.
 | ------------------------------------------------ | ------------------------------------- | ----------------------------------------------------------------- |
 | `GET /health`                                    | anyone                                | `{ "hub": "slowfire", "ok": true, "version", "api": 2, "name" }`  |
 | `POST /pair`, `GET /pair/<request>`              | anyone                                | ask to pair; wait for the answer (the key is handed out once)     |
-| `GET /fire?since=<seq>&app=<version>`            | paired TVs                            | the fuel now and what happened since; `app` (from TV 0.44) is shown in the panel; and (proposed, not yet sent by a TV) `glow`, `scene`, `rgb`, below |
+| `GET /fire?since=<seq>&app=<version>`            | paired TVs                            | the fuel now and what happened since; `app` (from TV 0.44) is shown in the panel; and (TV after 0.44) `glow`, `scene`, `rgb`, `told`, below |
 | `POST /fire/log`, `/surprise`, `/water`, `/show` | paired TVs                            | from a TV's remote (at most 5 a second per TV)                    |
 | `GET /ha/state/<role>`                           | paired TVs                            | the state of the entity picked for `weather`, `snow` or `frost`    |
 | `GET /weather.json?ground=1`                     | paired TVs                            | Home Assistant's weather in the forecast service's shape, with the hub's ground log (below) |

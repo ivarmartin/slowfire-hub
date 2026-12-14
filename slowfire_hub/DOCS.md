@@ -135,7 +135,7 @@ whether the sensors are connected. Without Mosquitto there are no sensors; every
 TV in the panel renames its device, and its entities keep their ids. Removing a TV removes its
 device and entities. These names stay as they are: build automations on them.
 
-Glow and scene need a Slowfire on the TV that sends them (not yet); until then they stay at 0 and
+Glow and scene need a Slowfire newer than 0.44 on the TV; until then they stay at 0 and
 `none`. The moment works now. The five scene names will not change. The fire's colour (`rgb`) is
 one colour today, so don't build automations expecting it to move.
 
@@ -191,7 +191,7 @@ With the Mosquitto broker (see **Sensors in Home Assistant**) the hub also has, 
 - `notify.slowfire_message`: send a message with the action **notify.send_message** (entity
   `notify.slowfire_message`, `message: Dinner is ready`).
 
-Messages, gifts and stories need a Slowfire on the TV that plays them (not yet). A message's
+Messages need a Slowfire newer than 0.44 on the TV; no TV plays gifts or stories yet. A message's
 words go from the hub to the TVs over your home network unencrypted, as the fire does. They are
 never kept in Home Assistant: the moment event says only that a message came.
 

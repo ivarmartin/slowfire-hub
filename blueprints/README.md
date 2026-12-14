@@ -12,7 +12,7 @@ paired TV plays a log, a surprise, water or a show by its name. The hub needs no
 | [at_the_sun.yaml](automation/slowfire_hub/at_the_sun.yaml) | Sunset or sunrise, earlier or later: a show. |
 | [at_a_time.yaml](automation/slowfire_hub/at_a_time.yaml) | A time of day, on the days you pick: a show. |
 
-**Lights** (not released) read the hub's sensors, so they need the Mosquitto broker add-on (see
+**Lights** read the hub's sensors, so they need the Mosquitto broker add-on (see
 the add-on's docs, **Sensors in Home Assistant**). The hub changes no light itself: these do.
 
 | Blueprint | What it does |
