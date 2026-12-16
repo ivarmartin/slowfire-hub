@@ -35,13 +35,14 @@ test('triggers happen now, for every TV, one a second; a gift or story needs a n
   assert.equal(m.happening.text, 'Hej');
   assert.equal(fire.trigger('gift', { name: 'party' }).problem, 'One at a time: wait a second.');
   clock.t += 1000;
-  assert.equal(fire.trigger('gift', { name: 'Party!' }).happening.name, 'party');
+  assert.equal(fire.trigger('gift', { name: ' Party ' }).happening.name, 'party');
+  assert.match(fire.trigger('gift', { name: 'Party!' }).problem, /a to z and -/, 'refused, not cut short');
   clock.t += 1000;
-  assert.equal(fire.trigger('gift', {}).problem, 'A gift needs a name (a word, a to z).');
+  assert.equal(fire.trigger('gift', {}).problem, 'A gift needs a name: a to z and -, at most 20 (like advent-star).');
   const s = fire.trigger('story', { name: 'birthday', part: 'cake' });
   assert.deepEqual([s.happening.name, s.happening.part], ['birthday', 'cake']);
   clock.t += 1000;
-  assert.equal(fire.trigger('story', { name: 'birthday', part: '42' }).problem, 'A story part is a word, a to z.');
+  assert.equal(fire.trigger('story', { name: 'birthday', part: '42' }).problem, 'A story part is a to z and -, at most 20 (like kits-play).');
   assert.equal(fire.trigger('log').problem, 'There is no "log".', 'the fire’s own kinds go through act');
   assert.equal(fire.act('message', {}), null, 'and a trigger never through act (a TV cannot send one)');
 
@@ -66,4 +67,20 @@ test('the events automations fire reach the hub with what they carry', () => {
     ['story', 'automation', { name: 'birthday', part: 'cake' }],
     ['story', 'automation', { name: 'birthday', part: undefined }],
   ]);
+});
+
+test('story and gift names keep their hyphen, whole or not at all', async () => {
+  const { storyName } = await import('../slowfire_hub/server/fire.mjs');
+  assert.equal(storyName('advent-star'), 'advent-star');
+  assert.equal(storyName(' Kits-Play '), 'kits-play');
+  assert.equal(storyName('get-well'), 'get-well');
+  for (const bad of ['', '-a', 'a-', 'advent star', 'adv3nt', 'abcdefghijklmnopqrstu', null]) assert.equal(storyName(bad), null, String(bad));
+  const { fire, clock } = fireAt();
+  const h = fire.trigger('story', { name: 'advent-star', part: 'kits-play' }).happening;
+  assert.equal(h.name, 'advent-star');
+  assert.equal(h.part, 'kits-play');
+  clock.t += 1000;
+  assert.equal(fire.trigger('gift', { name: 'get-well' }).happening.name, 'get-well');
+  clock.t += 1000;
+  assert.match(fire.trigger('story', { name: 'advent star' }).problem, /a to z and -/);
 });

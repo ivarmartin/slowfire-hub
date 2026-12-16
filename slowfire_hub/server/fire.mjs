@@ -51,6 +51,14 @@ export function messageOf(text) {
 }
 /** A show's name: the first word, a–z, at most 20 letters; null if there is none. */
 export const showName = (name) => /[a-z]+/.exec(String(name ?? '').toLowerCase())?.[0].slice(0, 20) ?? null;
+/**
+ * A gift's or story's name, or a story's part, as the TV knows them (`advent-star`, `kits-play`):
+ * a to z and '-', 1 to 20, not starting or ending with '-'; anything else is null, never cut short.
+ */
+export const storyName = (name) => {
+  const s = String(name ?? '').trim().toLowerCase();
+  return /^[a-z](?:[a-z-]{0,18}[a-z])?$/.test(s) ? s : null;
+};
 
 /** The last happening as kept in fire.json (for Home Assistant's sensor), or null. */
 const lastOf = (h) =>
@@ -60,8 +68,9 @@ const lastOf = (h) =>
         at: h.at,
         from: ['tv', 'button', 'automation'].includes(h.from) ? h.from : 'tv',
         ...(typeof h.result === 'string' ? { result: h.result } : {}),
-        ...(['show', 'gift', 'story'].includes(h.kind) && showName(h.name) ? { name: showName(h.name) } : {}),
-        ...(h.kind === 'story' && showName(h.part) ? { part: showName(h.part) } : {}),
+        ...(h.kind === 'show' && showName(h.name) ? { name: showName(h.name) } : {}),
+        ...(['gift', 'story'].includes(h.kind) && storyName(h.name) ? { name: storyName(h.name) } : {}),
+        ...(h.kind === 'story' && storyName(h.part) ? { part: storyName(h.part) } : {}),
         // (A message's words are not kept here: only that one came.)
       }
     : null;
@@ -148,11 +157,11 @@ export function createFire({ file, now = Date.now, seed = () => randomInt(0, 2 *
         if (m.problem) return m;
         h.text = m.text;
       } else {
-        h.name = showName(name);
-        if (!h.name) return { problem: `A ${kind} needs a name (a word, a to z).` };
+        h.name = storyName(name);
+        if (!h.name) return { problem: `A ${kind} needs a name: a to z and -, at most 20 (like advent-star).` };
         if (kind === 'story' && part !== undefined && part !== null && part !== '') {
-          h.part = showName(part);
-          if (!h.part) return { problem: 'A story part is a word, a to z.' };
+          h.part = storyName(part);
+          if (!h.part) return { problem: 'A story part is a to z and -, at most 20 (like kits-play).' };
         }
       }
       if (lastTrigger !== null && t - lastTrigger < TRIGGER_MS && t >= lastTrigger) return { problem: 'One at a time: wait a second.' };

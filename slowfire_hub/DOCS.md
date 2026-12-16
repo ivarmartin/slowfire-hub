@@ -178,7 +178,7 @@ and the add-on's **Log** says why. The TV checks it again when it plays it, and 
 cannot draw stops it there. The foxes raise it over a few minutes. If a banner is already up, or
 there's no room for one, the message is dropped, not saved for later. A message older than 30
 seconds when a TV hears it is not shown. Each TV says what it did with it, on its **Message**
-sensor and as a `told` Moment, so an automation can tell you when a message didn't go up. A gift, story or part is a word, a to z. At most one
+sensor and as a `told` Moment, so an automation can tell you when a message didn't go up. A gift, story or part is a name of a to z and `-`, like `advent-star` or `kits-play`; one with other letters is refused, not cut short. At most one
 message, gift or story a second.
 
 **Story moments** (Slowfire newer than 0.44): `slowfire_story` with `name` (the story, e.g.

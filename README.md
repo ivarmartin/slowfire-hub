@@ -183,8 +183,8 @@ these kinds itself (`POST /fire/message` is 404).
 | `kind` | Also | The TV |
 | --- | --- | --- |
 | `message` | `text`: 1 to 40 letters, spaces as the banner has them, no control characters | asks for it on the banner now, by the Companion's banner path (`cleanText`, `textProblems`, 40 letters, `host.banner()`); the foxes raise it over a few minutes. One it cannot draw, or one asked while a banner already stands, no ground is free or the Emberfolk are off, is dropped, not queued; it tells the hub which (`told`, below) |
-| `gift` | `name`: a–z, 1 to 20 | nothing yet: a gift builds over minutes to hours, so what "now" means is a rule for Stories to write. Until then the TV skips it |
-| `story` | `name`, and `part` if one: a–z, 1 to 20 | asks a story in its show for a moment (Stories' `docs/story-moments.md`, in Slowfire newer than 0.44); it tells the hub its answer (`told`, below) |
+| `gift` | `name`: a–z and `-`, 1 to 20 | nothing yet: a gift builds over minutes to hours, so what "now" means is a rule for Stories to write. Until then the TV skips it |
+| `story` | `name`, and `part` if one: a–z and `-`, 1 to 20 (`advent-star`, `kits-play`), never cut short | asks a story in its show for a moment (Stories' `docs/story-moments.md`, in Slowfire newer than 0.44); it tells the hub its answer (`told`, below) |
 
 Nothing is booked and no setting changes. A TV from before skips kinds it does not know (0.44
 does: `src/device/hub-fire.ts`). At most one of these a second from all of Home Assistant.
