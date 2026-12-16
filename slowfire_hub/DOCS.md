@@ -168,7 +168,7 @@ events from an automation or a script (**Developer tools → Events** to try one
 | `slowfire_show` | `name`: `log`, `surprise`, `water` or a show's name | the fire (as before) |
 | `slowfire_message` | `text`: the words | a message on the banner, exactly as you typed it |
 | `slowfire_gift` | `name`: a gift or party, by its name | nothing on the TV yet (see below) |
-| `slowfire_story` | `name`, and `part` if you want one part | nothing on the TV yet (see below) |
+| `slowfire_story` | `name`, and `part` if you want one part | asks a story showing on the TV for a moment (see below) |
 
 **These event names and their data are a promise: they will not change.**
 
@@ -181,9 +181,16 @@ seconds when a TV hears it is not shown. Each TV says what it did with it, on it
 sensor and as a `told` Moment, so an automation can tell you when a message didn't go up. A gift, story or part is a word, a to z. At most one
 message, gift or story a second.
 
-Gifts and stories build over minutes or hours on the TV, so what "now" means for them is still
-to be decided. Until then a TV takes no notice of them; the events are there so automations can
-be ready.
+**Story moments** (Slowfire newer than 0.44): `slowfire_story` with `name` (the story, e.g.
+`advent-star`) and `part` (the moment: `gather`, `toast`, `dance`, `ring-dance`, `kits-play`,
+`sparklers` or `procession`) asks a story that is in its show on the TV for a short beat played
+by the figures already about. Without `part` it only asks whether the story is showing. Each TV
+answers on its **Story** sensor and as a `told` Moment; which story takes which moment, and why
+one may be refused, is the TV's to decide. A story takes a moment at most once an hour.
+
+Gifts build over minutes or hours on the TV, so what "now" means for them is still to be decided.
+Until then a TV takes no notice of `slowfire_gift`; the event is there so automations can be
+ready.
 
 With the Mosquitto broker (see **Sensors in Home Assistant**) the hub also has, on its device:
 

@@ -1,8 +1,8 @@
 # Changelog
 
-## Next
+## 0.12.0
 
-- **Each TV answers a story ask** (needs a Slowfire on the TV with story moments, still to come): a new **Story** sensor per TV, showing `asked` and then `playing` (the moment has begun) or `let-go` (given up), or else `showing` or why not (`not-showing`, `unknown`, `held`, `off`, `busy`, `cooldown`, `not-yet`, `nobody-about`, `old`), and a `told` Moment with `about: story`. No times or names in either.
+- **Each TV answers a story ask** (needs a Slowfire newer than 0.44 on the TV): a new **Story** sensor per TV, showing `asked` and then `playing` (the moment has begun) or `let-go` (given up), or else `showing` or why not (`not-showing`, `unknown`, `held`, `off`, `busy`, `cooldown`, `not-yet`, `nobody-about`, `old`), and a `told` Moment with `about: story`. No times or names in either.
 
 ## 0.11.0
 
