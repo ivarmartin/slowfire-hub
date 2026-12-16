@@ -1,6 +1,6 @@
 # Changelog
 
-## Next
+## 0.12.1
 
 - **Fix: story and gift names with a hyphen.** 0.12.0 cut a name at its first `-`, so `advent-star` reached the TV as `advent` and `kits-play` as `kits`, and the TV answered `unknown`. Names and parts now pass whole (a to z and `-`, at most 20); one with other letters is refused in the hub's log, not cut short.
 
