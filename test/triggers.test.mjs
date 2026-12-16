@@ -84,3 +84,26 @@ test('story and gift names keep their hyphen, whole or not at all', async () => 
   clock.t += 1000;
   assert.match(fire.trigger('story', { name: 'advent star' }).problem, /a to z and -/);
 });
+
+// Every story and moment named in Slowfire's docs/story-moments.md (slowfire main 83c39a6, 16 Dec
+// 2026), spelled as the TV knows them. Add a name here when Stories adds one there.
+const STORIES = [
+  'advent-star', 'birthday', 'christmas', 'crayfish-party', 'easter', 'fourth-of-july', 'get-well',
+  'halloween', 'lunar-new-year', 'lantern-night', 'lucia', 'midsummer', 'new-year', 'thanksgiving',
+  'valborg', 'diwali', 'eid-al-fitr', 'hanukkah', 'ramadan', 'sukkot', 'banner',
+];
+const PARTS = ['gather', 'toast', 'dance', 'ring-dance', 'kits-play', 'sparklers', 'procession'];
+
+test('every story and moment in story-moments.md reaches the TV whole', () => {
+  const { fire, clock } = fireAt();
+  for (const name of STORIES) {
+    for (const part of [undefined, ...PARTS]) {
+      clock.t += 1000;
+      const done = fire.trigger('story', { name, part });
+      assert.equal(done.problem, undefined, `${name} ${part ?? ''}`);
+      const sent = fire.view(done.happening.seq - 1).happened.at(-1);
+      assert.deepEqual([sent.kind, sent.name, sent.part], ['story', name, part], 'what the TV gets');
+      assert.deepEqual([fire.last().name, fire.last().part], [name, part], 'what Home Assistant sees');
+    }
+  }
+});
